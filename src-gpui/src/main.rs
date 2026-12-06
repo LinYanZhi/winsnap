@@ -67,7 +67,7 @@ fn main() {
                     origin: point(px(saved.win_x as f32), px(saved.win_y as f32)),
                     size: size(px(saved.win_w as f32), px(saved.win_h as f32)),
                 })),
-                window_background: WindowBackgroundAppearance::Blurred,
+                window_background: WindowBackgroundAppearance::Opaque,
                 titlebar: Some(TitlebarOptions {
                     title: Some(window_title.clone().into()),
                     ..TitleBar::title_bar_options()
