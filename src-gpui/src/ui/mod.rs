@@ -382,7 +382,7 @@ fn tab_bar(
                 .child(Icon::new(page.icon()).size(px(16.)))
                 .child(
                     div()
-                        .text_size(px(widgets::FONT_BASE))
+                        .text_size(px(widgets::fs(widgets::FONT_BASE)))
                         .when(active, |d| d.font_weight(FontWeight::MEDIUM))
                         .child(page.label()),
                 ),
@@ -442,7 +442,7 @@ fn stat_dot(label: &str, value: usize, color: Hsla, p: &Palette) -> impl IntoEle
         .child(widgets::dot(color))
         .child(
             div()
-                .text_size(px(widgets::FONT_SMALL))
+                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                 .text_color(p.muted)
                 .child(format!("{label} {value}")),
         )
@@ -458,7 +458,7 @@ fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
         .h(px(26.))
         .border_t_1()
         .border_color(p.border)
-        .text_size(px(widgets::FONT_SMALL))
+        .text_size(px(widgets::fs(widgets::FONT_SMALL)))
         .text_color(p.faint)
         .child(format!(
             "winsnap v{} · winsnap-core · {count} 个窗口",
@@ -550,7 +550,7 @@ fn menu_item(
         .items_center()
         .rounded(px(4.))
         .cursor_pointer()
-        .text_size(px(widgets::FONT_BASE))
+        .text_size(px(widgets::fs(widgets::FONT_BASE)))
         .hover(move |d| d.bg(hover))
         .on_click(on_click)
         .child(label)

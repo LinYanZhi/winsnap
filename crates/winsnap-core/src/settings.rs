@@ -44,6 +44,13 @@ pub struct Settings {
     /// 界面主题：system / light / dark
     #[serde(skip_serializing_if = "is_system_theme")]
     pub theme: String,
+    /// 界面字号百分比（100 = 默认）
+    #[serde(skip_serializing_if = "is_hundred")]
+    pub font_scale_percent: u32,
+}
+
+fn is_hundred(v: &u32) -> bool {
+    *v == 100
 }
 
 fn is_system_theme(v: &String) -> bool {
@@ -62,6 +69,7 @@ impl Default for Settings {
             show_minimized: false,
             shortcuts: Shortcuts::default(),
             theme: "system".to_string(),
+            font_scale_percent: 100,
         }
     }
 }

@@ -51,13 +51,13 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                         .min_w_0()
                         .child(
                             div()
-                                .text_size(px(widgets::FONT_BASE))
+                                .text_size(px(widgets::fs(widgets::FONT_BASE)))
                                 .font_weight(FontWeight::MEDIUM)
                                 .child(layout.name.clone()),
                         )
                         .child(
                             div()
-                                .text_size(px(widgets::FONT_SMALL))
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                                 .text_color(p.muted)
                                 .child(format!("{} 个区域", layout.zones.len())),
                         ),
@@ -98,7 +98,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                         )
                         .child(
                             div()
-                                .text_size(px(widgets::FONT_SMALL))
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                                 .text_color(p.muted)
                                 .child("内置预设与应用 · 点区域把选中窗口套进去"),
                         ),
@@ -137,7 +137,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .child(Icon::new(IconName::Info).size(px(12.)).text_color(p.muted))
                 .child(
                     div()
-                        .text_size(px(widgets::FONT_SMALL))
+                        .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                         .text_color(p.muted)
                         .child(format!("当前目标：{target}")),
                 ),
@@ -211,14 +211,14 @@ fn canvas(
                         .gap_1()
                         .child(
                             div()
-                                .text_size(px(widgets::FONT_SMALL))
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                                 .text_color(p.muted)
                                 .child(format!("区域 {}", i + 1)),
                         )
                         .child(
                             div()
                                 .font_family("Consolas")
-                                .text_size(px(widgets::FONT_SMALL))
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                                 .text_color(p.muted)
                                 .child(format!(
                                     "{:.0}% × {:.0}%",
@@ -244,13 +244,13 @@ fn canvas(
                 .justify_between()
                 .child(
                     div()
-                        .text_size(px(widgets::FONT_BASE))
+                        .text_size(px(widgets::fs(widgets::FONT_BASE)))
                         .font_weight(FontWeight::MEDIUM)
                         .child(format!("{} · {} 个区域", layout.name, layout.zones.len())),
                 )
                 .child(
                     div()
-                        .text_size(px(widgets::FONT_SMALL))
+                        .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                         .text_color(p.muted)
                         .child("点任意区域应用"),
                 ),
@@ -287,7 +287,7 @@ fn zone_editor(
                 .on_click(state.click(cx, move |s, _| s.zone_sel = Some(i)))
                 .child(
                     div()
-                        .text_size(px(widgets::FONT_SMALL))
+                        .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                         .child(format!(
                             "区域 {}  {}×{}",
                             i + 1,
@@ -308,11 +308,11 @@ fn zone_editor(
             .gap_2()
             .child(
                 div()
-                    .text_size(px(widgets::FONT_SMALL))
+                    .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                     .text_color(p.muted)
                     .child(label),
             )
-            .child(div().w(px(40.)).text_size(px(widgets::FONT_SMALL)).child(
+            .child(div().w(px(40.)).text_size(px(widgets::fs(widgets::FONT_SMALL))).child(
                 zone.map(|z| match part {
                     0 => pct(z.x),
                     1 => pct(z.y),
@@ -336,7 +336,7 @@ fn zone_editor(
                     .cursor_pointer()
                     .hover(move |d| d.bg(p.hover))
                     .on_click(state.click(cx, move |s, _| s.bump_zone(part, sign * 0.05)))
-                    .child(div().text_size(px(widgets::FONT_SMALL)).child(text)),
+                    .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).child(text)),
             );
         }
         steps = steps.child(row);
@@ -359,13 +359,13 @@ fn zone_editor(
                 .justify_between()
                 .child(
                     div()
-                        .text_size(px(widgets::FONT_TITLE))
+                        .text_size(px(widgets::fs(widgets::FONT_TITLE)))
                         .font_weight(FontWeight::MEDIUM)
                         .child("分区编辑"),
                 )
                 .child(
                     div()
-                        .text_size(px(widgets::FONT_SMALL))
+                        .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                         .text_color(p.muted)
                         .child("步进 5%，修改即时存进 layouts.json"),
                 ),

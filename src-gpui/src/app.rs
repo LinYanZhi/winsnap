@@ -121,6 +121,9 @@ pub struct AppState {
     pub layouts: Vec<Layout>,
     pub layout_sel: usize,
     pub status: String,
+    /// 排序：列（0 应用 / 1 标题 / 2 位置 / 3 尺寸）+ 是否降序
+    pub sort: Option<(u8, bool)>,
+
     /// 当前选中的分区（布局编辑）
     pub zone_sel: Option<usize>,
 
@@ -132,6 +135,7 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(window: &mut Window, cx: &mut Context<Self>, start_page: Page) -> Self {
+        crate::ui::widgets::set_font_scale(Settings::load().font_scale_percent as f32 / 100.0);
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("搜索窗口、应用或 PID")
         });
@@ -162,6 +166,7 @@ impl AppState {
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
             menu: None,
+            sort: None,
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
         };
@@ -288,10 +293,11 @@ impl AppState {
         self.selected.and_then(|h| self.rows.iter().find(|r| r.hwnd == h))
     }
 
-    /// 经过搜索过滤 + 分组折叠后的窗口（应用名 / 标题 / PID）
+    /// 经过搜索过滤 + 分组折叠 + 排序后的窗口（应用名 / 标题 / PID）
     pub fn visible_rows(&self) -> Vec<&WindowRow> {
         let q = self.query.trim().to_lowercase();
-        self.rows
+        let mut rows: Vec<&WindowRow> = self
+            .rows
             .iter()
             .filter(|r| !self.collapsed.contains(&r.app))
             .filter(|r| {
@@ -300,7 +306,31 @@ impl AppState {
                     || r.title.to_lowercase().contains(&q)
                     || r.pid.to_string().contains(&q)
             })
-            .collect()
+            .collect();
+        if let Some((col, desc)) = self.sort {
+            rows.sort_by(|a, b| {
+                let ord = match col {
+                    0 => a
+                        .app
+                        .to_lowercase()
+                        .cmp(&b.app.to_lowercase())
+                        .then(a.title.cmp(&b.title)),
+                    1 => a.title.to_lowercase().cmp(&b.title.to_lowercase()),
+                    2 => (a.x, a.y, a.hwnd).cmp(&(b.x, b.y, b.hwnd)),
+                    _ => (a.w * a.h, a.hwnd).cmp(&(b.w * b.h, b.hwnd)),
+                };
+                if desc { ord.reverse() } else { ord }
+            });
+        }
+        rows
+    }
+
+    /// 点列头排序：同一列再点一次反向。
+    pub fn toggle_sort(&mut self, col: u8) {
+        self.sort = match self.sort {
+            Some((c, desc)) if c == col => Some((c, !desc)),
+            _ => Some((col, false)),
+        };
     }
 
     /// 折叠 / 展开一个应用分组。
@@ -542,6 +572,15 @@ impl AppState {
         self.zone_sel = Some(idx.min(layout.zones.len() - 1));
         self.layouts[self.layout_sel] = layout;
         self.status = "已删除分区".to_string();
+    }
+
+    /// 调整界面字号（90%–160%，步进 10%）。
+    pub fn bump_font_scale(&mut self, delta: i32) {
+        let next = (self.settings.font_scale_percent as i32 + delta).clamp(90, 160) as u32;
+        self.settings.font_scale_percent = next;
+        self.save_settings();
+        crate::ui::widgets::set_font_scale(next as f32 / 100.0);
+        self.status = format!("字号 {next}%");
     }
 
     /// 切换主题：system / light / dark，立即生效并写回 settings.json。

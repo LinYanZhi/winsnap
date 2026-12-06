@@ -93,13 +93,28 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                     IconName::Palette,
                     "外观",
                     "主题立即切换，不需要重启",
-                    div().flex().flex_col().child(row(
-                        p,
-                        IconName::Palette,
-                        "主题",
-                        "跟随系统 / 浅色 / 深色",
-                        theme_segment(state, cx, p),
-                    )),
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(row(
+                            p,
+                            IconName::Palette,
+                            "主题",
+                            "跟随系统 / 浅色 / 深色",
+                            theme_segment(state, cx, p),
+                        ))
+                        .child(row(
+                            p,
+                            IconName::Settings2,
+                            "字号",
+                            "90% – 160%，界面文字整体缩放",
+                            widgets::stepper(
+                                s.font_scale_percent as i32,
+                                state.click(cx, |st, _| st.bump_font_scale(-10)),
+                                state.click(cx, |st, _| st.bump_font_scale(10)),
+                                p,
+                            ),
+                        )),
                 ))
                 .child(section(
                     p,
@@ -253,6 +268,34 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                             p,
                         ),
                     )),
+                ))
+                .child(section(
+                    p,
+                    IconName::Info,
+                    "关于",
+                    "winsnap — 窗口管理 / 布局 / 热键",
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(row(
+                            p,
+                            IconName::Info,
+                            "版本",
+                            "GUI 版（与托盘版共用 winsnap-core）",
+                            div()
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
+                                .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
+                        ))
+                        .child(row(
+                            p,
+                            IconName::File,
+                            "数据目录",
+                            "settings.json / layouts.json",
+                            div()
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
+                                .font_family("Consolas")
+                                .child(winsnap_core::paths::data_dir().display().to_string()),
+                        )),
                 ))
                 .child(section(
                     p,

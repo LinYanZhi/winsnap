@@ -58,7 +58,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .child(table(state, cx, p, &rows, selected))
                 .child(detail(state, cx, p, selected_row)),
         )
-        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.faint).child(status))
+        .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).text_color(p.faint).child(status))
 }
 
 fn stat(p: &Palette, color: Hsla, label: &str, value: String, caption: &str) -> impl IntoElement {
@@ -79,15 +79,15 @@ fn stat(p: &Palette, color: Hsla, label: &str, value: String, caption: &str) -> 
                 .items_center()
                 .gap_2()
                 .child(widgets::dot(color))
-                .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.muted).child(label.to_string())),
+                .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).text_color(p.muted).child(label.to_string())),
         )
         .child(
             div()
-                .text_size(px(widgets::FONT_METRIC))
+                .text_size(px(widgets::fs(widgets::FONT_METRIC)))
                 .font_weight(FontWeight::MEDIUM)
                 .child(value),
         )
-        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.faint).child(caption.to_string()))
+        .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).text_color(p.faint).child(caption.to_string()))
 }
 
 fn table(
@@ -107,12 +107,12 @@ fn table(
         .flex_shrink_0()
         .border_b_1()
         .border_color(p.border)
-        .text_size(px(widgets::FONT_SMALL))
+        .text_size(px(widgets::fs(widgets::FONT_SMALL)))
         .text_color(p.muted)
-        .child(div().w(px(200.)).flex_shrink_0().child("应用"))
-        .child(div().flex_1().min_w_0().child("标题"))
-        .child(div().w(px(100.)).flex_shrink_0().flex().justify_end().child("位置"))
-        .child(div().w(px(92.)).flex_shrink_0().flex().justify_end().child("尺寸"))
+        .child(header_cell(state, cx, p, "应用", 0, Some(200.), false))
+        .child(header_cell(state, cx, p, "标题", 1, None, false))
+        .child(header_cell(state, cx, p, "位置", 2, Some(100.), true))
+        .child(header_cell(state, cx, p, "尺寸", 3, Some(92.), true))
         .child(div().w(px(80.)).flex_shrink_0().child("状态"));
 
     let mut list = div()
@@ -201,13 +201,13 @@ fn row_el(
                         .min_w_0()
                         .overflow_hidden()
                         .whitespace_nowrap()
-                        .text_size(px(widgets::FONT_BASE))
+                        .text_size(px(widgets::fs(widgets::FONT_BASE)))
                         .child(row.app.clone()),
                 )
                 .child(
                     div()
                         .flex_shrink_0()
-                        .text_size(px(widgets::FONT_SMALL))
+                        .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                         .text_color(p.faint)
                         .child(row.pid.to_string()),
                 ),
@@ -218,7 +218,7 @@ fn row_el(
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .text_size(px(widgets::FONT_BASE))
+                .text_size(px(widgets::fs(widgets::FONT_BASE)))
                 .child(row.title.clone()),
         )
         .child(
@@ -228,7 +228,7 @@ fn row_el(
                 .flex()
                 .justify_end()
                 .font_family("Consolas")
-                .text_size(px(widgets::FONT_SMALL))
+                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                 .text_color(p.muted)
                 .child(format!("{}, {}", row.x, row.y)),
         )
@@ -239,7 +239,7 @@ fn row_el(
                 .flex()
                 .justify_end()
                 .font_family("Consolas")
-                .text_size(px(widgets::FONT_SMALL))
+                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                 .text_color(p.muted)
                 .child(format!("{}×{}", row.w, row.h)),
         )
@@ -274,13 +274,13 @@ fn detail(
             .py_4()
             .child(
                 div()
-                    .text_size(px(widgets::FONT_BASE))
+                    .text_size(px(widgets::fs(widgets::FONT_BASE)))
                     .text_color(p.muted)
                     .child("在左侧点选一个窗口"),
             )
             .child(
                 div()
-                    .text_size(px(widgets::FONT_SMALL))
+                    .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                     .text_color(p.faint)
                     .child("选中后可以置顶、还原、居中、整屏或贴左右半屏"),
             )
@@ -311,7 +311,7 @@ fn detail(
                         .items_center()
                         .gap_2()
                         .child(Icon::new(IconName::PanelRight).size(px(16.)).text_color(p.muted))
-                        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.muted).child("当前窗口")),
+                        .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).text_color(p.muted).child("当前窗口")),
                 ),
         )
         .child(inner)
@@ -349,7 +349,7 @@ fn detail_body(
                         .gap_1()
                         .child(
                             div()
-                                .text_size(px(widgets::FONT_TITLE))
+                                .text_size(px(widgets::fs(widgets::FONT_TITLE)))
                                 .font_weight(FontWeight::MEDIUM)
                                 .overflow_hidden()
                                 .whitespace_nowrap()
@@ -357,7 +357,7 @@ fn detail_body(
                         )
                         .child(
                             div()
-                                .text_size(px(widgets::FONT_SMALL))
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                                 .text_color(p.faint)
                                 .child(format!("PID {}", row.pid)),
                         ),
@@ -365,7 +365,7 @@ fn detail_body(
         )
         .child(
             div()
-                .text_size(px(widgets::FONT_BASE))
+                .text_size(px(widgets::fs(widgets::FONT_BASE)))
                 .text_color(p.muted)
                 .overflow_hidden()
                 .child(row.title.clone()),
@@ -481,15 +481,56 @@ fn group_header(
         .child(Icon::new(chevron).size(px(12.)).text_color(p.muted))
         .child(
             div()
-                .text_size(px(widgets::FONT_SMALL))
+                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(p.fg)
                 .child(app.to_string()),
         )
         .child(
             div()
-                .text_size(px(widgets::FONT_TINY))
+                .text_size(px(widgets::fs(widgets::FONT_TINY)))
                 .text_color(p.faint)
                 .child(count.to_string()),
         )
+}
+
+/// 可点击排序的表头单元格
+fn header_cell(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    label: &'static str,
+    col: u8,
+    width: Option<f32>,
+    right: bool,
+) -> impl IntoElement {
+    let active = state.sort.map(|(c, _)| c == col).unwrap_or(false);
+    let desc = state.sort.map(|(c, d)| c == col && d).unwrap_or(false);
+    let mut el = div()
+        .id(SharedString::from(format!("sort-{col}")))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_1()
+        .cursor_pointer()
+        .text_color(if active { p.fg } else { p.muted })
+        .hover(move |d| d.text_color(p.fg))
+        .on_click(state.click(cx, move |s, _| s.toggle_sort(col)))
+        .child(label);
+    if let Some(w) = width {
+        el = el.w(px(w)).flex_shrink_0();
+    } else {
+        el = el.flex_1().min_w_0();
+    }
+    if right {
+        el = el.justify_end();
+    }
+    if active {
+        el = el.child(Icon::new(if desc {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronUp
+        }).size(px(12.)));
+    }
+    el
 }

@@ -7,6 +7,24 @@ use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
+use std::sync::atomic::{AtomicU32, Ordering};
+
+static FONT_SCALE: AtomicU32 = AtomicU32::new(1000);
+
+/// 设置里调的字号倍率（1.0 = 100%）。
+pub fn set_font_scale(scale: f32) {
+    FONT_SCALE.store((scale * 1000.0) as u32, Ordering::Relaxed);
+}
+
+pub fn font_scale() -> f32 {
+    FONT_SCALE.load(Ordering::Relaxed) as f32 / 1000.0
+}
+
+/// 按倍率放大字号。
+pub fn fs(base: f32) -> f32 {
+    base * font_scale()
+}
+
 /// 字号（Argus 阶梯）
 pub const FONT_TINY: f32 = 11.;
 pub const FONT_SMALL: f32 = 12.;
