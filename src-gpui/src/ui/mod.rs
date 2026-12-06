@@ -754,11 +754,12 @@ fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
                 .h(px(24.))
                 .rounded(px(4.))
                 .cursor_pointer()
-                .text_color(if active { p.on_accent } else { p.muted })
-                .when(active, |d| d.bg(p.primary))
+                // Argus：选中是灰色高亮，不用强调蓝
+                .text_color(if active { p.fg } else { p.muted })
+                .when(active, |d| d.bg(selected_bg(p)))
                 .hover(move |d| {
-                    d.bg(if active { p.primary } else { p.hover })
-                        .text_color(if active { p.on_accent } else { p.fg })
+                    d.bg(if active { selected_bg(p) } else { p.hover })
+                        .text_color(if active { p.fg } else { p.fg })
                 })
                 .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
                 .on_click(state.click(cx, move |s, _| s.view_mode = i as u8))
@@ -766,6 +767,14 @@ fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
         );
     }
     row
+}
+
+/// 选中态的灰色高亮（Argus 的 control_checked 观感：白 12% 叠在 #282828 上）。
+fn selected_bg(_p: &Palette) -> Hsla {
+    Hsla {
+        a: 0.12,
+        ..rgb(0xffffff).into()
+    }
 }
 /// 隐藏系统窗口的开关（眼睛图标）
 fn hide_system_toggle(
@@ -783,18 +792,13 @@ fn hide_system_toggle(
         .h(px(26.))
         .rounded(px(6.))
         .cursor_pointer()
-        .text_color(if on { p.primary } else { p.muted })
-        .when(on, |d| d.bg(p.accent_soft))
+        .text_color(if on { p.fg } else { p.muted })
+        .when(on, |d| d.bg(selected_bg(p)))
         .hover(move |d| {
-            d.bg(p.hover)
-                .text_color(if on { p.primary } else { p.fg })
+            d.bg(if on { selected_bg(p) } else { p.hover })
+                .text_color(p.fg)
         })
         .tooltip(|window, cx| Tooltip::new("隐藏系统窗口").build(window, cx))
-        .on_click(state.click(cx, |this, _| {
-            this.toggle_hide_system();
-        }))
-        .child(
-            Icon::new(AssetIcon::EyeOff)
-                .size(px(16.))
-        )
+        .on_click(state.click(cx, |this, _| this.toggle_hide_system()))
+        .child(Icon::new(AssetIcon::EyeOff).size(px(16.)))
 }
