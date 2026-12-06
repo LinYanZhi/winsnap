@@ -27,7 +27,8 @@ winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件�
 - `settings.json` 只存与默认值不同的项：新增字段必须 `#[serde(default)]` + `skip_serializing_if`。
 - 读取端对缺失/损坏一律回落到默认值（旧版本写下的文件必须还能用）。
 - `layouts.json` 只存用户布局；内置预设写在代码里（`layouts::builtin()`）。
-- 路径固定 `%APPDATA%\winsnap\`，不要改成注册表。
+- 默认目录 `%APPDATA%\winsnap\`；自定义数据目录记在固定位置的 `paths.json`
+  （`winsnap-core::paths`），不要把路径写进注册表。
 
 ## 不要随手动的行为
 
@@ -50,7 +51,10 @@ winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件�
 - 只依赖 `winsnap-core` 的 `ops` / `settings` / `layouts` / `windows` / `icons`：窗口操作走 `ops::*_hwnd`，
   禁止在 GUI 里直接调 Win32；纯计算继续放 core。
 - 不安装全局钩子（Alt+鼠标/键盘归托盘版），GUI 与托盘版可同时运行。
-- 设置写回同一份 `settings.json`，不另建配置；布局用 `layouts.json`。
+- 设置写回同一份 `settings.json`，不另建配置；布局用 `layouts.json`；数据目录由
+  `paths.json` 引导（`winsnap-core::paths`），改目录时复制现有文件、不删旧文件。
+- 标题栏的图钉与设置里的「启动时置顶」是同一个开关（`settings.gui_on_top`），
+  改完要立刻对 winsnap 自己的窗口生效（`windows::own()` + `ops::set_topmost_hwnd`）。
 - 布局画布用相对坐标（`relative(0..1)`），不要写死像素，窗口缩放时区域要跟着变。
 - 窗口图标走 `winsnap-core::icons`（core 的 `icons` feature，只有 GUI 打开，托盘版不链接 image）；
   图标按应用名缓存，取不到再回退首字母色块。

@@ -27,11 +27,28 @@ pub struct Settings {
     /// --cmd snap 的默认间距
     #[serde(skip_serializing_if = "is_default_gap")]
     pub gap: i32,
+    /// GUI 窗口启动时置顶
+    #[serde(skip_serializing_if = "is_false")]
+    pub gui_on_top: bool,
+    /// 窗口列表每秒自动刷新
+    #[serde(skip_serializing_if = "is_true")]
+    pub auto_refresh: bool,
+    /// 列表里显示最小化窗口
+    #[serde(skip_serializing_if = "is_false")]
+    pub show_minimized: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { animate: false, snap_screen: true, snap_window: false, gap: DEFAULT_GAP }
+        Self {
+            animate: false,
+            snap_screen: true,
+            snap_window: false,
+            gap: DEFAULT_GAP,
+            gui_on_top: false,
+            auto_refresh: true,
+            show_minimized: false,
+        }
     }
 }
 

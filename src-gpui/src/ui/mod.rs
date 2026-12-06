@@ -8,8 +8,8 @@ pub mod widgets;
 pub mod windows;
 
 use std::time::Duration;
-use crate::app::{AppState, Page};
-use gpui_kit::component::{Icon, TitleBar};
+use crate::app::{AppState, Flag, Page};
+use gpui_kit::component::{Icon, IconName, TitleBar};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
@@ -36,7 +36,7 @@ impl Render for AppState {
             .bg(p.bg)
             .text_color(p.fg)
             .child(
-                TitleBar::new().child(title_bar(self, &p, count, pinned, minimized)),
+                TitleBar::new().child(title_bar(self, cx, &p, count, pinned, minimized)),
             )
             .child(tab_bar(self, cx, &p))
             .child(
@@ -53,7 +53,14 @@ impl Render for AppState {
     }
 }
 
-fn title_bar(state: &AppState, p: &Palette, count: usize, pinned: usize, minimized: usize) -> impl IntoElement {
+fn title_bar(
+    state: &mut AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    count: usize,
+    pinned: usize,
+    minimized: usize,
+) -> impl IntoElement {
     div()
         .flex()
         .flex_row()
@@ -94,8 +101,48 @@ fn title_bar(state: &AppState, p: &Palette, count: usize, pinned: usize, minimiz
                 .child(overview("置顶", pinned, p.warning, p))
                 .child(overview("最小化", minimized, p.success, p)),
         )
+        // Argus 式「钉住」按钮 + 重读配置
+        .child(pin_button(state, cx, p))
+        .child(
+            div()
+                .id("titlebar-reload")
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(28.))
+                .h(px(28.))
+                .rounded(px(7.))
+                .cursor_pointer()
+                .hover(|d| d.bg(p.accent))
+                .on_click(state.click(cx, |this, _| this.refresh_config()))
+                .child(Icon::new(IconName::RefreshCw).size(px(15.)).text_color(p.muted)),
+        )
         // 右侧留给系统窗口按钮
-        .child(div().w(px(140.)).flex_shrink_0())
+        .child(div().w(px(132.)).flex_shrink_0())
+}
+
+fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    let on = state.settings.gui_on_top;
+    let icon = if on { IconName::StarFill } else { IconName::Star };
+    div()
+        .id("titlebar-pin")
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(28.))
+        .h(px(28.))
+        .rounded(px(7.))
+        .cursor_pointer()
+        .when(on, |d| d.bg(p.accent))
+        .hover(|d| d.bg(p.accent))
+        .on_click(state.click(cx, |this, _| {
+            this.set_flag(Flag::GuiOnTop, !this.settings.gui_on_top);
+        }))
+        .child(
+            Icon::new(icon)
+                .size(px(15.))
+                .text_color(if on { p.primary } else { p.muted }),
+        )
 }
 
 fn overview(label: &str, value: usize, color: Hsla, p: &Palette) -> impl IntoElement {

@@ -115,6 +115,14 @@ pub fn restore_if_minimized(hwnd: HWND) {
     }
 }
 
+/// 本进程自己的可见窗口（GUI 用它给自己置顶）。
+pub fn own() -> Option<WindowInfo> {
+    let me = std::process::id();
+    list()
+        .into_iter()
+        .find(|w| w.pid == me && !w.title.is_empty())
+}
+
 /// 窗口是否最小化。
 pub fn is_minimized(hwnd: HWND) -> bool {
     unsafe { IsIconic(hwnd).as_bool() }

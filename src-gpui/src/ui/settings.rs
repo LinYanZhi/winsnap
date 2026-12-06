@@ -1,7 +1,8 @@
-//! 设置页：分组卡片（交互 / 摆位 / 文件），改动即时写回 settings.json。
+//! 设置页：分组卡片（交互 / 窗口 / 摆位 / 文件），改动即时写回 settings.json。
 
 use super::widgets::{self, Palette};
 use crate::app::{AppState, Flag};
+use gpui_kit::component::input::Input;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::*;
@@ -11,8 +12,49 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
     let s = state.settings.clone();
     let gap = s.gap;
     let status = state.status.clone();
+    let data_dir = winsnap_core::paths::data_dir().display().to_string();
     let settings_path = winsnap_core::settings::path().display().to_string();
     let layouts_path = winsnap_core::layouts::path().display().to_string();
+
+    // 数据目录编辑状态
+    let editor: Option<AnyElement> = state.path_edit.clone().map(|input| {
+        div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .pt_2()
+            .child(
+                div()
+                    .text_size(px(10.))
+                    .text_color(p.muted)
+                    .child("输入新路径后保存；现有的 settings.json / layouts.json 会复制过去"),
+            )
+            .child(Input::new(&input).w_full())
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .justify_end()
+                    .gap_2()
+                    .child(widgets::icon_button(
+                        "path-save",
+                        IconName::Check,
+                        "保存",
+                        true,
+                        p,
+                        state.click_ctx(cx, |this, cx| this.save_path_edit(cx)),
+                    ))
+                    .child(widgets::icon_button(
+                        "path-cancel",
+                        IconName::Close,
+                        "取消",
+                        false,
+                        p,
+                        state.click(cx, |this, _| this.cancel_path_edit()),
+                    )),
+            )
+            .into_any_element()
+    });
 
     div()
         .flex()
@@ -85,6 +127,42 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .child(section(
                     p,
                     IconName::LayoutDashboard,
+                    "窗口",
+                    "窗口列表与 winsnap 自己的窗口",
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(row(
+                            p,
+                            IconName::RefreshCw,
+                            "自动刷新",
+                            "每秒重新枚举窗口（关闭后手动刷新）",
+                            Switch::new("sw-refresh")
+                                .checked(s.auto_refresh)
+                                .on_change(state.toggle(cx, |st, v| st.set_flag(Flag::AutoRefresh, v))),
+                        ))
+                        .child(row(
+                            p,
+                            IconName::Minimize,
+                            "显示最小化窗口",
+                            "列表里也显示已最小化的窗口",
+                            Switch::new("sw-minimized")
+                                .checked(s.show_minimized)
+                                .on_change(state.toggle(cx, |st, v| st.set_flag(Flag::ShowMinimized, v))),
+                        ))
+                        .child(row(
+                            p,
+                            IconName::Star,
+                            "启动时置顶",
+                            "winsnap 窗口启动后保持在其他窗口之上（标题栏图钉同款）",
+                            Switch::new("sw-ontop")
+                                .checked(s.gui_on_top)
+                                .on_change(state.toggle(cx, |st, v| st.set_flag(Flag::GuiOnTop, v))),
+                        )),
+                ))
+                .child(section(
+                    p,
+                    IconName::Square,
                     "摆位",
                     "命令行与摆位动作的默认参数",
                     div().flex().flex_col().child(row(
@@ -104,11 +182,69 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                     p,
                     IconName::File,
                     "文件",
-                    "删除即恢复默认；托盘版与 CLI 共用",
+                    "数据目录可改；删除文件即恢复默认",
                     div()
                         .flex()
                         .flex_col()
                         .gap_2()
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .justify_between()
+                                .gap_3()
+                                .py_3()
+                                .border_b_1()
+                                .border_color(Hsla { a: 0.5, ..p.border })
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap_3()
+                                        .child(icon_box(p, IconName::Folder))
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .gap_1()
+                                                .child(div().text_size(px(12.)).child("数据目录"))
+                                                .child(
+                                                    div()
+                                                        .font_family("Consolas")
+                                                        .text_size(px(10.))
+                                                        .text_color(p.muted)
+                                                        .child(data_dir),
+                                                ),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .gap_2()
+                                        .child(widgets::icon_button(
+                                            "path-edit",
+                                            IconName::Settings2,
+                                            "修改",
+                                            false,
+                                            p,
+                                            state.click_window(cx, |this, window, cx| {
+                                                this.begin_path_edit(window, cx)
+                                            }),
+                                        ))
+                                        .child(widgets::icon_button(
+                                            "path-reset",
+                                            IconName::RotateCw,
+                                            "恢复默认",
+                                            false,
+                                            p,
+                                            state.click(cx, |this, _| this.reset_data_dir()),
+                                        )),
+                                ),
+                        )
+                        .when_some(editor, |d, editor| d.child(editor))
                         .child(path_row(settings_path, p))
                         .child(path_row(layouts_path, p)),
                 )),

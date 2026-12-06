@@ -113,6 +113,13 @@ pub fn restore_hwnd(hwnd: isize) {
     win::restore_if_minimized(as_hwnd(hwnd));
 }
 
+/// 按句柄设置置顶状态（true = 置顶），返回设置后的真实状态。
+pub fn set_topmost_hwnd(hwnd: isize, on: bool) -> bool {
+    let h = as_hwnd(hwnd);
+    let _ = win32::set_topmost(h, on);
+    win32::is_topmost(h)
+}
+
 /// 按句柄切换置顶，返回操作后的状态。
 pub fn toggle_topmost_hwnd(hwnd: isize) -> bool {
     let h = as_hwnd(hwnd);

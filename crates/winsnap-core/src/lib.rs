@@ -10,6 +10,7 @@ pub mod json;
 pub mod layouts;
 pub mod model;
 pub mod ops;
+pub mod paths;
 pub mod settings;
 pub mod topmost;
 pub mod win32;

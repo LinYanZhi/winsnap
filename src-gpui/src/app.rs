@@ -3,11 +3,14 @@
 //! 所有窗口操作都走 `winsnap-core::ops`（托盘版同一套实现），GUI 不直接拼 Win32。
 
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::component::input::InputState;
 use gpui_kit::*;
 use winsnap_core::layouts::{Layout, LayoutStore, Zone};
+use winsnap_core::paths;
 use winsnap_core::settings::Settings;
 use winsnap_core::{ops, win32, windows};
 
@@ -29,7 +32,6 @@ impl Page {
         }
     }
 
-
     /// `--page windows|layouts|settings`（也用于截图核对）
     pub fn from_arg(s: &str) -> Option<Page> {
         match s.to_lowercase().as_str() {
@@ -40,7 +42,6 @@ impl Page {
         }
     }
 
-    /// 标签页图标
     /// 标签页序号（滑块动画按它插值）
     pub fn index(self) -> usize {
         match self {
@@ -82,6 +83,8 @@ pub struct AppState {
     pub icons: HashMap<String, Option<Arc<Image>>>,
     /// 标题栏 logo（由 winsnap.ico 在构建时转成 PNG）
     pub logo: Arc<Image>,
+    /// 数据目录编辑框（点「修改」后才出现）
+    pub path_edit: Option<Entity<InputState>>,
     pub rows: Vec<WindowRow>,
     pub selected: Option<isize>,
     pub settings: Settings,
@@ -100,6 +103,7 @@ impl AppState {
                 ImageFormat::Png,
                 include_bytes!(concat!(env!("OUT_DIR"), "/logo.png")).to_vec(),
             )),
+            path_edit: None,
             rows: Vec::new(),
             selected: None,
             settings: Settings::load(),
@@ -109,13 +113,15 @@ impl AppState {
         };
         state.reload_windows();
 
-        // 每秒刷新窗口列表；托盘/其它工具改了设置时，切到设置页会重新读文件。
+        // 每秒刷新窗口列表（设置里可关）；托盘/其它工具改了设置时，切到设置页会重新读文件。
         cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 let alive = this
                     .update(cx, |this, cx| {
-                        this.reload_windows();
+                        if this.settings.auto_refresh {
+                            this.reload_windows();
+                        }
                         cx.notify();
                     })
                     .is_ok();
@@ -126,16 +132,34 @@ impl AppState {
         })
         .detach();
 
+        // 启动时按设置把窗口置顶（等窗口真正创建出来再设）
+        if state.settings.gui_on_top {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_millis(600)).await;
+                let _ = this.update(cx, |this, _cx| this.apply_own_topmost(true));
+            })
+            .detach();
+        }
+
         state
     }
 
     fn reload_windows(&mut self) {
+        let show_minimized = self.settings.show_minimized;
         let mut rows = Vec::new();
         for w in windows::list() {
-            if w.w < 80 || w.h < 60 || w.title.is_empty() {
+            if w.title.is_empty() {
                 continue;
             }
             let h = w.hwnd();
+            let minimized = windows::is_minimized(h);
+            if minimized && !show_minimized {
+                continue;
+            }
+            // 最小化窗口的 rect 不可信（-32000），只在使用时展示
+            if !minimized && (w.w < 80 || w.h < 60) {
+                continue;
+            }
             rows.push(WindowRow {
                 hwnd: w.hwnd,
                 pid: w.pid,
@@ -146,7 +170,7 @@ impl AppState {
                 w: w.w,
                 h: w.h,
                 topmost: win32::is_topmost(h),
-                minimized: windows::is_minimized(h),
+                minimized,
             });
         }
         rows.sort_by(|a, b| {
@@ -227,13 +251,32 @@ impl AppState {
         });
     }
 
+    /// 把 winsnap 自己的窗口设为置顶 / 取消置顶。
+    pub fn apply_own_topmost(&mut self, on: bool) {
+        match windows::own() {
+            Some(win) => {
+                let actual = ops::set_topmost_hwnd(win.hwnd, on);
+                self.status = format!("窗口置顶：{}", if actual { "开" } else { "关" });
+            }
+            None => self.status = "找不到 winsnap 自己的窗口".to_string(),
+        }
+    }
+
     pub fn set_flag(&mut self, key: Flag, value: bool) {
         match key {
             Flag::Animate => self.settings.animate = value,
             Flag::SnapScreen => self.settings.snap_screen = value,
             Flag::SnapWindow => self.settings.snap_window = value,
+            Flag::GuiOnTop => self.settings.gui_on_top = value,
+            Flag::AutoRefresh => self.settings.auto_refresh = value,
+            Flag::ShowMinimized => self.settings.show_minimized = value,
         }
         self.save_settings();
+        match key {
+            Flag::GuiOnTop => self.apply_own_topmost(value),
+            Flag::ShowMinimized => self.reload_windows(),
+            _ => {}
+        }
     }
 
     pub fn adjust_gap(&mut self, delta: i32) {
@@ -246,6 +289,79 @@ impl AppState {
             Ok(()) => "已保存到 settings.json".to_string(),
             Err(e) => format!("保存失败：{e}"),
         };
+    }
+
+    // ── 数据目录 ──────────────────────────────────────
+
+    pub fn begin_path_edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let current = paths::data_dir().display().to_string();
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(current));
+        input.update(cx, |state, cx| state.focus(window, cx));
+        self.path_edit = Some(input);
+    }
+
+    pub fn cancel_path_edit(&mut self) {
+        self.path_edit = None;
+    }
+
+    pub fn save_path_edit(&mut self, cx: &mut Context<Self>) {
+        let Some(input) = self.path_edit.clone() else {
+            return;
+        };
+        let value = input.read(cx).value().trim().to_string();
+        if value.is_empty() {
+            self.status = "路径不能为空".to_string();
+            return;
+        }
+        match paths::set_data_dir(Path::new(&value)) {
+            Ok(()) => {
+                self.path_edit = None;
+                self.settings = Settings::load();
+                self.layouts = LayoutStore::load().effective();
+                self.status = format!("数据目录已改为 {value}");
+            }
+            Err(e) => self.status = format!("改目录失败：{e}"),
+        }
+    }
+
+    pub fn reset_data_dir(&mut self) {
+        match paths::reset_data_dir() {
+            Ok(()) => {
+                self.path_edit = None;
+                self.settings = Settings::load();
+                self.layouts = LayoutStore::load().effective();
+                self.status = "数据目录已恢复默认".to_string();
+            }
+            Err(e) => self.status = format!("恢复默认失败：{e}"),
+        }
+    }
+
+    /// 点击回调（需要 `&mut Context`，比如保存设置后要重读文件）
+    pub fn click_ctx<F>(&self, cx: &Context<Self>, f: F) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static
+    where
+        F: Fn(&mut Self, &mut Context<Self>) + 'static,
+    {
+        let entity = cx.entity();
+        move |_, _, cx| {
+            entity.update(cx, |this, cx| {
+                f(this, cx);
+                cx.notify();
+            });
+        }
+    }
+
+    /// 点击回调（需要 `&mut Window`，比如创建输入框并聚焦）
+    pub fn click_window<F>(&self, cx: &Context<Self>, f: F) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static
+    where
+        F: Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    {
+        let entity = cx.entity();
+        move |_, window, cx| {
+            entity.update(cx, |this, cx| {
+                f(this, window, cx);
+                cx.notify();
+            });
+        }
     }
 
     /// 把「修改 self」包成 GPUI 的点击回调。
@@ -283,6 +399,9 @@ pub enum Flag {
     Animate,
     SnapScreen,
     SnapWindow,
+    GuiOnTop,
+    AutoRefresh,
+    ShowMinimized,
 }
 
 fn truncate(s: &str, max_chars: usize) -> String {

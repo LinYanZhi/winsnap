@@ -16,7 +16,6 @@ pub struct Palette {
     pub primary: Hsla,
     pub accent: Hsla,
     pub accent_soft: Hsla,
-    pub danger: Hsla,
     pub success: Hsla,
     pub warning: Hsla,
     pub transparent: Hsla,
@@ -36,21 +35,11 @@ impl Palette {
             primary,
             accent: t.accent,
             accent_soft: Hsla { a: 0.14, ..primary },
-            danger: t.danger,
             success: t.success,
             warning: t.warning,
             transparent: t.transparent,
         }
     }
-}
-
-/// 面板容器：圆角 + 细边框 + 卡片底色
-pub fn panel(p: &Palette) -> Div {
-    div()
-        .rounded(px(12.))
-        .bg(p.panel)
-        .border_1()
-        .border_color(p.border)
 }
 
 /// 小圆点（指标卡左侧的状态色）
