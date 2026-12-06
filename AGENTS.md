@@ -4,8 +4,8 @@
 
 ## 项目
 
-winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件，Alt+鼠标/键盘）+ 规划中的
-GUI 版 `winsnap-gui.exe`（GPUI）。两者共用 `crates/winsnap-core`，GUI 只做界面，不另起后端。
+winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件，Alt+鼠标/键盘）+ GUI 版
+`winsnap-gui.exe`（GPUI，窗口总览 / 布局 / 设置）。两者共用 `crates/winsnap-core`，GUI 只做界面。
 
 ## 分层规则
 
@@ -44,6 +44,15 @@ GUI 版 `winsnap-gui.exe`（GPUI）。两者共用 `crates/winsnap-core`，GUI �
   由 `build.rs` 从 `CARGO_PKG_VERSION` 生成，不要手改 `.rc` 或窗口版本号。
 - 对外产物命名：`winsnap-v<版本>-tray.exe`（托盘版）、`winsnap-gui-v<版本>.exe`（GUI 版），
   文件名要能一眼看出形态，避免和系统里已安装的版本混淆。
+
+## GUI 版（src-gpui）
+
+- 只依赖 `winsnap-core` 的 `ops` / `settings` / `layouts` / `windows`：窗口操作走 `ops::*_hwnd`，
+  禁止在 GUI 里直接调 Win32；纯计算继续放 core。
+- 不安装全局钩子（Alt+鼠标/键盘归托盘版），GUI 与托盘版可同时运行。
+- 设置写回同一份 `settings.json`，不另建配置；布局用 `layouts.json`。
+- 布局画布用相对坐标（`relative(0..1)`），不要写死像素，窗口缩放时区域要跟着变。
+- 冒烟：`winsnap-gui.exe --page windows|layouts|settings`；改动 UI 后逐页截图核对。
 
 ## 提交
 

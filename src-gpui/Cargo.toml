@@ -1,0 +1,16 @@
+[package]
+name = "winsnap-gui"
+version = "0.2.0"
+edition = "2024"
+description = "winsnap 窗口管理器 GUI（GPUI）"
+
+[[bin]]
+name = "winsnap-gui"
+path = "src/main.rs"
+
+[dependencies]
+winsnap-core = { path = "../crates/winsnap-core" }
+gpui-kit = "=0.12.0"
+
+[build-dependencies]
+winres = "0.1"

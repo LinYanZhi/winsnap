@@ -18,6 +18,7 @@
 | 单例控制 | 多次启动自动接管旧实例 |
 | 配置持久化 | 托盘开关与默认间距保存到 `%APPDATA%\winsnap\settings.json`，重启后恢复 |
 | 布局预设 | 内置左右两分 / 三分 / 四宫格 / 主次 / 居中，可自定义区域并用 `--cmd layout apply` 套用窗口 |
+| 图形界面 | 独立的 `winsnap-gui.exe`（GPUI）：窗口总览、布局预览、设置，与托盘版共用核心与配置 |
 
 ## 快捷键
 
@@ -70,6 +71,22 @@
 
 ---
 
+## GUI 版（winsnap-gui.exe）
+
+独立可执行文件，与托盘版**共存**：两者共用 `winsnap-core` 和同一份 `settings.json`。
+
+| 页面 | 内容 |
+|------|------|
+| 窗口 | 实时列表（每秒刷新），显示应用 / 标题 / 位置 / 尺寸 / 置顶与最小化状态；选中后可一键左半、右半、整屏、居中、等比、贴边、置顶、还原 |
+| 布局 | 内置与自定义布局的区域预览，点任意区域把选中窗口套进去 |
+| 设置 | 动画、屏幕吸附、窗口吸附、默认间距，改动立即写回 `settings.json` |
+
+分工：**Alt+鼠标/键盘的全局热键仍由托盘版负责**，GUI 只做查看与摆位，不安装任何钩子，两个可以同时开。
+
+启动参数：`--page windows|layouts|settings` 指定启动页。
+
+---
+
 ## 实现细节
 
 ### 整体架构
@@ -101,6 +118,11 @@ src/                      托盘版 winsnap.exe
 ├── single.rs             单例控制（互斥体 + 进程接管）
 ├── autostart.rs          开机自启（快捷方式 + 注册表）
 └── log.rs                带颜色的日志辅助
+
+src-gpui/                 GUI 版 winsnap-gui.exe（GPUI，与托盘版共用 core）
+├── main.rs               开窗、深色主题、--page 启动页
+├── app.rs                状态机：窗口列表刷新、选中、设置/布局动作
+└── ui/                   标题栏、侧边导航、窗口 / 布局 / 设置三页
 ```
 
 ### 鼠标拖拽实现
@@ -227,6 +249,8 @@ cargo build --release
 ```
 
 产物：`target/release/winsnap.exe`（约 650KB，单文件，无依赖）
+
+GUI 版单独构建：`cargo build --release -p winsnap-gui` → `target/release/winsnap-gui.exe`。
 
 对外分发用带版本号与形态的文件名：`winsnap-v<版本>-tray.exe`（托盘版）；GUI 版为
 `winsnap-gui-v<版本>.exe`。文件属性 → 详细信息里的版本号、描述与备注由 `build.rs` 从
