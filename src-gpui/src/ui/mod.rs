@@ -361,9 +361,9 @@ fn tab_bar(
     state: &mut AppState,
     cx: &mut Context<AppState>,
     p: &Palette,
-    count: usize,
-    pinned: usize,
-    minimized: usize,
+    _count: usize,
+    _pinned: usize,
+    _minimized: usize,
 ) -> impl IntoElement {
     let current = state.page;
     let from_idx = (state.page_from.round() as usize).min(Page::ALL.len() - 1);
@@ -454,9 +454,6 @@ fn tab_bar(
                 .pr_2()
                 .child(view_toggle(state, cx, p))
                 .child(hide_system_toggle(state, cx, p))
-                .child(stat_dot("可见", count, p.muted, p))
-                .child(stat_dot("置顶", pinned, p.warning, p))
-                .child(stat_dot("最小化", minimized, p.success, p))
                 .child(
                     div()
                         .id("tabbar-reload")
@@ -475,20 +472,6 @@ fn tab_bar(
         .child(indicator)
 }
 
-fn stat_dot(label: &str, value: usize, color: Hsla, p: &Palette) -> impl IntoElement {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_2()
-        .child(widgets::dot(color))
-        .child(
-            div()
-                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
-                .text_color(p.muted)
-                .child(format!("{label} {value}")),
-        )
-}
 
 fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
     div()
@@ -771,20 +754,19 @@ fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
                 .h(px(24.))
                 .rounded(px(4.))
                 .cursor_pointer()
+                .text_color(if active { p.on_accent } else { p.muted })
                 .when(active, |d| d.bg(p.primary))
-                .hover(move |d| d.bg(if active { p.primary } else { p.hover }))
+                .hover(move |d| {
+                    d.bg(if active { p.primary } else { p.hover })
+                        .text_color(if active { p.on_accent } else { p.fg })
+                })
                 .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
                 .on_click(state.click(cx, move |s, _| s.view_mode = i as u8))
-                .child(
-                    Icon::new(icon)
-                        .size(px(15.))
-                        .text_color(if active { p.on_accent } else { p.muted }),
-                ),
+                .child(Icon::new(icon).size(px(15.))),
         );
     }
     row
 }
-
 /// 隐藏系统窗口的开关（眼睛图标）
 fn hide_system_toggle(
     state: &AppState,
@@ -801,8 +783,12 @@ fn hide_system_toggle(
         .h(px(26.))
         .rounded(px(6.))
         .cursor_pointer()
+        .text_color(if on { p.primary } else { p.muted })
         .when(on, |d| d.bg(p.accent_soft))
-        .hover(move |d| d.bg(p.hover))
+        .hover(move |d| {
+            d.bg(p.hover)
+                .text_color(if on { p.primary } else { p.fg })
+        })
         .tooltip(|window, cx| Tooltip::new("隐藏系统窗口").build(window, cx))
         .on_click(state.click(cx, |this, _| {
             this.toggle_hide_system();
@@ -810,6 +796,5 @@ fn hide_system_toggle(
         .child(
             Icon::new(AssetIcon::EyeOff)
                 .size(px(16.))
-                .text_color(if on { p.primary } else { p.muted }),
         )
 }
