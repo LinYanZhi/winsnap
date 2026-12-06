@@ -177,8 +177,7 @@ fn title_row(
                         .child(img(state.logo.clone()).w(px(24.)).h(px(24.)))
                         .child(
                             div()
-                                .text_size(px(14.))
-                                .font_weight(FontWeight::MEDIUM)
+                                .text_size(px(widgets::FONT_TITLE))
                                 .child("winsnap"),
                         ),
                 )
@@ -240,7 +239,7 @@ fn search_box(state: &AppState, p: &Palette) -> impl IntoElement {
                 .py_1()
                 .rounded(px(5.))
                 .bg(p.panel_alt)
-                .text_size(px(9.))
+                .text_size(px(widgets::FONT_TINY))
                 .text_color(p.muted)
                 .child("Ctrl+F"),
         )
