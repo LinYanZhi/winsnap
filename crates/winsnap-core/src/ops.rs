@@ -108,6 +108,16 @@ pub fn apply_zone_hwnd(hwnd: isize, zone: Zone) -> Result<(Rect, bool), OpsError
     Ok((rect, ok))
 }
 
+/// 把窗口切到前台（双击列表行用）：先还原，再激活。
+pub fn activate_hwnd(hwnd: isize) {
+    use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SetForegroundWindow, ShowWindow};
+    let h = as_hwnd(hwnd);
+    win::restore_if_minimized(h);
+    unsafe {
+        let _ = ShowWindow(h, SW_SHOW);
+        let _ = SetForegroundWindow(h);
+    }
+}
 /// 按句柄还原最小化窗口。
 pub fn restore_hwnd(hwnd: isize) {
     win::restore_if_minimized(as_hwnd(hwnd));

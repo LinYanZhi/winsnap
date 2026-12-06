@@ -28,6 +28,20 @@ fn main() {
                 .unwrap_or_else(|| Settings::load().theme);
             theme_setup::apply(cx, theme_setup::is_dark(&theme_setting));
 
+            // 键盘交互（对齐 Argus：Ctrl+Tab 切页、Ctrl+1-3、Ctrl+F 搜索、方向键、Enter）
+            cx.bind_keys([
+                KeyBinding::new("ctrl-tab", app::NextTab, None),
+                KeyBinding::new("ctrl-shift-tab", app::PrevTab, None),
+                KeyBinding::new("ctrl-1", app::Page1, None),
+                KeyBinding::new("ctrl-2", app::Page2, None),
+                KeyBinding::new("ctrl-3", app::Page3, None),
+                KeyBinding::new("ctrl-f", app::FocusSearch, None),
+                KeyBinding::new("escape", app::ClearSearch, None),
+                KeyBinding::new("down", app::SelectNext, None),
+                KeyBinding::new("up", app::SelectPrev, None),
+                KeyBinding::new("enter", app::ActivateSelected, None),
+            ]);
+
             let start_page = std::env::args()
                 .position(|a| a == "--page")
                 .and_then(|i| std::env::args().nth(i + 1))

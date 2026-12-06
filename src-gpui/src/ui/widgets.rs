@@ -19,6 +19,7 @@ pub const RADIUS_CARD: f32 = 8.;
 pub const RADIUS_CONTROL: f32 = 4.;
 
 /// Argus 深色令牌（`resources/theme.json` 的 dark 段）
+#[allow(dead_code)]
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub bg: Hsla,
@@ -102,15 +103,6 @@ impl Palette {
             }
         }
     }
-}
-
-/// 面板容器：圆角 8 + 1 px stroke
-pub fn panel(p: &Palette) -> Div {
-    div()
-        .rounded(px(RADIUS_CARD))
-        .bg(p.panel)
-        .border_1()
-        .border_color(p.border)
 }
 
 /// 小圆点（指标卡左侧的状态色）

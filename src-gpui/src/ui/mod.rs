@@ -45,6 +45,45 @@ impl Render for AppState {
             .flex_col()
             .size_full()
             .text_color(p.fg)
+            .on_action(cx.listener(|this, _: &crate::app::NextTab, _, cx| {
+                this.next_tab(1);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::PrevTab, _, cx| {
+                this.next_tab(-1);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::Page1, _, cx| {
+                this.go_page(Page::Windows);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::Page2, _, cx| {
+                this.go_page(Page::Layouts);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::Page3, _, cx| {
+                this.go_page(Page::Settings);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::FocusSearch, window, cx| {
+                this.focus_search(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::ClearSearch, window, cx| {
+                this.clear_search(window, cx);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::SelectNext, _, cx| {
+                this.move_selection(1);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::SelectPrev, _, cx| {
+                this.move_selection(-1);
+                cx.notify();
+            }))
+            .on_action(cx.listener(|this, _: &crate::app::ActivateSelected, _, cx| {
+                this.activate_selected();
+                cx.notify();
+            }))
             .child(title_row(self, cx, &p, maximized))
             .child(tab_bar(self, cx, &p, count, pinned, minimized))
             .child(
@@ -263,7 +302,7 @@ fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl
                 .rounded(px(widgets::RADIUS_CONTROL))
                 .with_animation(
                     SharedString::from(format!("pin-flash-{on}")),
-                    Animation::new(Duration::from_millis(250)).with_easing(widgets::ease_move()),
+            Animation::new(if cx.reduce_motion() { Duration::ZERO } else { Duration::from_millis(250) }).with_easing(widgets::ease_move()),
                     move |el, t| el.bg(Hsla { a: 0.30 * (1.0 - t), ..flash }),
                 ),
         )
@@ -334,7 +373,7 @@ fn tab_bar(
         .bg(p.primary)
         .with_animation(
             SharedString::from(format!("tab-slide-{to}")),
-            Animation::new(Duration::from_millis(250)).with_easing(widgets::ease_move()),
+            Animation::new(if cx.reduce_motion() { Duration::ZERO } else { Duration::from_millis(250) }).with_easing(widgets::ease_move()),
             move |el, t| el.left(px(TAB_PAD + (from + (to - from) * t) * TAB_W + (TAB_W - 16.0) / 2.0)),
         );
 

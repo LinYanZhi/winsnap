@@ -9,6 +9,22 @@ use std::time::Duration;
 
 use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
+gpui_kit::actions!(
+    winsnap,
+    [
+        NextTab,
+        PrevTab,
+        Page1,
+        Page2,
+        Page3,
+        FocusSearch,
+        ClearSearch,
+        SelectNext,
+        SelectPrev,
+        ActivateSelected
+    ]
+);
+
 use winsnap_core::layouts::{Layout, LayoutStore, Zone};
 use winsnap_core::paths;
 use winsnap_core::settings::Settings;
@@ -318,6 +334,56 @@ impl AppState {
             ops::restore_hwnd(hwnd);
             format!("{} 已还原", row.app)
         });
+    }
+
+    // ── 键盘交互（对齐 Argus 的 Ctrl+Tab / Ctrl+1-9 / Ctrl+F / 方向键 / Enter） ──
+
+    pub fn next_tab(&mut self, delta: isize) {
+        let n = Page::ALL.len() as isize;
+        let next = (self.page.index() as isize + delta).rem_euclid(n) as usize;
+        self.page_from = self.page.index() as f32;
+        self.page = Page::ALL[next];
+    }
+
+    pub fn go_page(&mut self, page: Page) {
+        if self.page != page {
+            self.page_from = self.page.index() as f32;
+            self.page = page;
+        }
+    }
+
+    pub fn move_selection(&mut self, delta: isize) {
+        let rows = self.visible_rows();
+        if rows.is_empty() {
+            return;
+        }
+        let idx = rows
+            .iter()
+            .position(|r| Some(r.hwnd) == self.selected)
+            .map(|i| i as isize)
+            .unwrap_or(-1);
+        let n = rows.len() as isize;
+        let next = (idx + delta).rem_euclid(n) as usize;
+        self.selected = Some(rows[next].hwnd);
+    }
+
+    pub fn activate_selected(&mut self) {
+        if let Some(row) = self.selected_row().cloned() {
+            ops::activate_hwnd(row.hwnd);
+            self.status = format!("切到 {}", row.app);
+        }
+    }
+
+    pub fn focus_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.search.update(cx, |state, cx| state.focus(window, cx));
+    }
+
+    pub fn clear_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.query.is_empty() {
+            return;
+        }
+        self.query.clear();
+        self.search.update(cx, |state, cx| state.set_value("", window, cx));
     }
 
     /// 把 winsnap 自己的窗口设为置顶 / 取消置顶。
