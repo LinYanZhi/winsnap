@@ -136,6 +136,8 @@ pub struct AppState {
 
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
+    /// 状态栏「刷新频率」菜单是否打开（Argus `open_interval_menu`）
+    pub rate_menu: bool,
     /// 窗口列表展示方式：0 分组 / 1 列表 / 2 树
     pub view_mode: u8,
     /// 设置页滚动句柄（导航跳转用）
@@ -169,14 +171,17 @@ pub(crate) fn dlog(msg: &str) {
     }
 }
 
-/// 检测间隔的展示文案。
-pub fn interval_label(ms: u64) -> String {
+/// 检测间隔的秒数（Argus `regional::seconds`：0.5 / 1 / 2 / 5）。
+pub fn interval_seconds(ms: u64) -> String {
     if ms % 1000 == 0 {
-        format!("{}s", ms / 1000)
+        format!("{}", ms / 1000)
     } else {
-        format!("{:.1}s", ms as f32 / 1000.0)
+        format!("{:.1}", ms as f32 / 1000.0)
     }
 }
+
+/// Argus 的检测间隔档位（`layout.rs:49`）。
+pub const INTERVALS: [u64; 4] = [500, 1000, 2000, 5000];
 
 /// 常见系统窗口（隐藏系统窗口时过滤掉）。
 fn is_system_app(app: &str) -> bool {
@@ -235,6 +240,7 @@ impl AppState {
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
             menu: None,
+            rate_menu: false,
             col_app: saved.col_app as f32,
             col_pos: saved.col_pos as f32,
             col_size: saved.col_size as f32,
@@ -450,12 +456,19 @@ impl AppState {
         rows
     }
 
-    /// 点列头排序：同一列再点一次反向。
+    /// 点列头排序：同一列再点一次反向；写入 settings，下次启动沿用（Argus 表格偏好）。
     pub fn toggle_sort(&mut self, col: u8) {
         self.sort = match self.sort {
             Some((c, desc)) if c == col => Some((c, !desc)),
             _ => Some((col, false)),
         };
+        let (col, desc) = match self.sort {
+            Some((col, desc)) => (col, desc),
+            None => return,
+        };
+        self.settings.sort_col = i32::from(col);
+        self.settings.sort_desc = desc;
+        self.save_settings();
     }
 
     /// 折叠 / 展开一个应用分组。
@@ -475,16 +488,25 @@ impl AppState {
         self.save_settings();
     }
 
-    /// 轮换检测间隔：0.5s → 1s → 2s → 5s。
-    pub fn cycle_interval(&mut self) {
-        const INTERVALS: [u64; 4] = [500, 1000, 2000, 5000];
-        let idx = INTERVALS
-            .iter()
-            .position(|ms| *ms == self.settings.refresh_ms)
-            .unwrap_or(1);
-        self.settings.refresh_ms = INTERVALS[(idx + 1) % INTERVALS.len()];
+    /// 选中一档刷新频率（Argus 菜单里勾选当前项）：写回 settings 并立即生效。
+    pub fn set_interval(&mut self, ms: u64) {
+        if !INTERVALS.contains(&ms) {
+            return;
+        }
+        self.settings.refresh_ms = ms;
+        self.rate_menu = false;
         self.save_settings();
-        self.status = format!("检测间隔：{}", interval_label(self.settings.refresh_ms));
+        self.status = format!("刷新频率：每 {} 秒", interval_seconds(ms));
+    }
+
+    /// 打状态栏的刷新频率菜单（再点一次关闭）。
+    pub fn toggle_rate_menu(&mut self) {
+        self.menu = None;
+        self.rate_menu = !self.rate_menu;
+    }
+
+    pub fn close_rate_menu(&mut self) {
+        self.rate_menu = false;
     }
 
     /// 重新读取设置与布局（托盘版可能刚改过）。
@@ -504,6 +526,7 @@ impl AppState {
     /// 右键：选中该行并在光标处打开菜单。
     pub fn open_menu(&mut self, x: f32, y: f32, hwnd: isize) {
         self.selected = Some(hwnd);
+        self.rate_menu = false;
         self.menu = Some(MenuPos { x, y });
     }
 
@@ -991,6 +1014,24 @@ impl AppState {
             }
             Err(e) => self.status = format!("恢复默认失败：{e}"),
         }
+    }
+
+    /// 在外壳里打开数据目录（Argus 设置「保存位置 → 打开」的同构操作）。
+    pub fn open_data_dir(&mut self) {
+        let dir = paths::data_dir();
+        match winsnap_core::ops::open_dir(&dir) {
+            Ok(()) => self.status = format!("已打开 {}", dir.display()),
+            Err(e) => self.status = format!("打开数据目录失败：{e}"),
+        }
+    }
+
+    /// 外观恢复默认（Argus `settings.appearance.reset`）：主题跟随系统、字号 100%、指示条 75%。
+    pub fn reset_appearance(&mut self, cx: &mut Context<Self>) {
+        self.settings.font_scale_percent = 100;
+        self.settings.tab_indicator_percent = 75;
+        crate::ui::widgets::set_font_scale(1.0);
+        self.set_theme("system", cx);
+        self.status = "外观已恢复默认".to_string();
     }
 
     // ── 快捷键 ──────────────────────────────────────

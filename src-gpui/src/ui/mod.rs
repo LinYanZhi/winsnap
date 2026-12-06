@@ -36,6 +36,7 @@ impl Render for AppState {
         let maximized = window.is_maximized();
         let page_idx = page.index();
         let menu = self.menu;
+        let rate_menu = self.rate_menu;
 
         let body = match page {
             Page::Windows => windows::render(self, cx, &p).into_any_element(),
@@ -50,6 +51,15 @@ impl Render for AppState {
             .relative()
             .bg(p.bg)
             .text_color(p.fg)
+            // §1 字体族：正文 Segoe UI Variable Text → Segoe UI → Microsoft YaHei UI
+            .font(Font {
+                family: "Segoe UI Variable Text".into(),
+                fallbacks: Some(FontFallbacks::from_fonts(vec![
+                    "Segoe UI".to_string(),
+                    "Microsoft YaHei UI".to_string(),
+                ])),
+                ..Font::default()
+            })
             .on_action(cx.listener(|this, _: &crate::app::NextTab, _, cx| {
                 this.next_tab(1);
                 cx.notify();
@@ -78,6 +88,8 @@ impl Render for AppState {
                     this.close_ask = false;
                 } else if this.menu.is_some() {
                     this.close_menu();
+                } else if this.rate_menu {
+                    this.close_rate_menu();
                 } else {
                     this.clear_search(window, cx);
                 }
@@ -141,6 +153,7 @@ impl Render for AppState {
                     ),
             )
             .child(status_bar(self, cx, &p, count))
+            .when(rate_menu, |d| d.child(rate_menu_overlay(self, cx, &p)))
             .when_some(menu, |d, pos| d.child(context_menu(self, cx, &p, pos)))
             .when(self.close_ask, |d| d.child(close_dialog(self, cx, &p)))
     }
@@ -489,8 +502,9 @@ fn status_bar(state: &AppState, cx: &mut Context<AppState>, p: &Palette, count: 
                 .flex_row()
                 .items_center()
                 .gap_3()
-                .child(status_rate_button(state, cx, p))
-                .child("Alt+方向键 / Alt+数字 / Alt+滚轮：GUI 与托盘版任一生效"),
+                // 刷新频率是状态栏右端最后一个控件（Argus RATE 的位置）
+                .child("Alt+方向键 / Alt+数字 / Alt+滚轮：GUI 与托盘版任一生效")
+                .child(status_rate_button(state, cx, p)),
         )
 }
 
@@ -845,30 +859,110 @@ fn bar_button(
         .child(Icon::new(icon).size(px(16.)))
 }
 
-/// 状态栏右侧的检测间隔控件（Argus 的 status-rate：小号文字按钮，点击轮换）。
+/// 状态栏右端的刷新频率控件（Argus RATE：20 高胶囊，点开上方菜单）。
 fn status_rate_button(
     state: &AppState,
     cx: &mut Context<AppState>,
     p: &Palette,
 ) -> impl IntoElement {
-    let label = crate::app::interval_label(state.settings.refresh_ms);
+    let seconds = crate::app::interval_seconds(state.settings.refresh_ms);
     div()
         .id("status-rate")
         .flex()
         .items_center()
         .justify_center()
         .h(px(20.))
-        .px(px(8.))
-        .rounded(px(4.))
+        .pl(px(7.))
+        .pr(px(6.))
+        .gap(px(6.))
+        .rounded_full()
         .border_1()
         .border_color(p.border)
-        .bg(p.control)
-        .text_color(p.fg)
-        .hover(move |d| d.bg(p.control_hover))
-        .tooltip(move |window, cx| {
-            Tooltip::new("检测间隔（点击切换 0.5s / 1s / 2s / 5s）").build(window, cx)
-        })
-        .on_click(state.click(cx, |this, _| this.cycle_interval()))
+        .text_color(p.muted)
+        .hover(move |d| d.bg(p.hover).text_color(p.fg))
+        .tooltip(move |window, cx| Tooltip::new("刷新频率").build(window, cx))
+        .on_click(state.click(cx, |this, _| this.toggle_rate_menu()))
         .cursor_pointer()
-        .child(label)
+        .child(format!("每 {seconds} 秒"))
+        .child(Icon::new(AssetIcon::ChevronUp).size(px(12.)))
+}
+
+/// 刷新频率菜单：挂在 RATE 上方、右对齐；当前档位前打勾（Argus `open_interval_menu`）。
+fn rate_menu_overlay(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> impl IntoElement {
+    let current = state.settings.refresh_ms;
+    let mut panel = div()
+        .absolute()
+        .right(px(16.))
+        // RATE 高 20、状态栏高 26 → 按钮上沿距窗口底 27；菜单再留 Argus 的 4 px 间距
+        .bottom(px(27.))
+        .w(px(220.))
+        .p(px(4.))
+        .rounded(px(8.))
+        .bg(p.popover)
+        .border_1()
+        .border_color(p.border_strong)
+        .occlude()
+        .flex()
+        .flex_col();
+    for ms in crate::app::INTERVALS {
+        let checked = ms == current;
+        panel = panel.child(rate_menu_item(ms, checked, state, cx, p));
+    }
+
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this: &mut AppState, _ev: &MouseDownEvent, _w, cx| {
+                        this.close_rate_menu();
+                        cx.notify();
+                    }),
+                ),
+        )
+        .child(panel)
+}
+
+/// 菜单项：16 的勾选槽 + 10 间距 + 文案（Argus menus.rs:1186-1199）。
+fn rate_menu_item(
+    ms: u64,
+    checked: bool,
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> impl IntoElement {
+    let slot = div().flex().flex_shrink_0().w(px(16.)).h(px(16.));
+    let slot = if checked {
+        slot.child(Icon::new(AssetIcon::Check).size(px(16.)))
+    } else {
+        slot
+    };
+    div()
+        .id(SharedString::from(format!("rate-{ms}")))
+        .flex()
+        .flex_row()
+        .items_center()
+        .flex_shrink_0()
+        .h(px(30.))
+        .px(px(10.))
+        .gap(px(10.))
+        .rounded(px(4.))
+        .cursor_pointer()
+        .text_size(px(widgets::fs(widgets::FONT_BASE)))
+        .hover(move |d| d.bg(p.hover))
+        .on_click(state.click(cx, move |this, _| this.set_interval(ms)))
+        .child(slot)
+        .child(format!("每 {} 秒", crate::app::interval_seconds(ms)))
 }

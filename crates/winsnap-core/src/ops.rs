@@ -225,6 +225,14 @@ pub fn apply_layout_zone(
     apply_zone(pid, title, zone)
 }
 
+/// 用资源管理器打开目录（设置页「打开数据目录」）。
+pub fn open_dir(path: &std::path::Path) -> std::io::Result<()> {
+    std::process::Command::new("explorer.exe")
+        .arg(path)
+        .spawn()
+        .map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

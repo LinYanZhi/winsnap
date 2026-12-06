@@ -58,4 +58,8 @@ pub fn apply(cx: &mut App, dark: bool) {
     theme.font_size = px(13.);
     theme.radius = px(4.);
     theme.radius_lg = px(8.);
+    // §1 字体族：正文 Segoe UI Variable Text（回退 Segoe UI → Microsoft YaHei UI 在根节点上给）；
+    // 等宽 Cascadia Mono → Cascadia Code → Consolas。
+    theme.font_family = "Segoe UI Variable Text".into();
+    theme.mono_font_family = "Cascadia Mono".into();
 }

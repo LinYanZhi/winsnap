@@ -35,6 +35,18 @@ pub fn grow(height: f32, font: f32) -> f32 {
     height + (fs(font) - font) * 1.4
 }
 
+/// Argus 等宽字体链（§1）：Cascadia Mono → Cascadia Code → Consolas。
+pub fn mono_font() -> Font {
+    Font {
+        family: "Cascadia Mono".into(),
+        fallbacks: Some(FontFallbacks::from_fonts(vec![
+            "Cascadia Code".to_string(),
+            "Consolas".to_string(),
+        ])),
+        ..Font::default()
+    }
+}
+
 /// 字号（Argus 阶梯）
 pub const FONT_TINY: f32 = 11.;
 pub const FONT_SMALL: f32 = 12.;
@@ -182,7 +194,7 @@ pub fn kv(label: &str, value: String, mono: bool, p: &Palette) -> impl IntoEleme
         .child(
             div()
                 .text_size(px(FONT_BASE))
-                .when(mono, |d| d.font_family("Consolas"))
+                .when(mono, |d| d.font(mono_font()))
                 .child(value),
         )
 }
@@ -294,7 +306,7 @@ pub fn stepper(
                 .w(px(36.))
                 .flex()
                 .justify_center()
-                .font_family("Consolas")
+                .font(mono_font())
                 .text_size(px(FONT_BASE))
                 .child(value.to_string()),
         )

@@ -278,7 +278,7 @@ fn canvas(
                         )
                         .child(
                             div()
-                                .font_family("Consolas")
+                                .font(widgets::mono_font())
                                 .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                                 .text_color(p.muted)
                                 .child(format!(

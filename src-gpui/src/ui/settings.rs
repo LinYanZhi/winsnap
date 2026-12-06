@@ -246,6 +246,20 @@ fn appearance(
                     state.click(cx, |st, _| st.bump_tab_indicator(5)),
                     p,
                 ),
+            ))
+            .child(row(
+                p,
+                IconName::RotateCw,
+                "恢复默认",
+                "主题跟随系统、字号 100%、指示条 75%",
+                widgets::icon_button(
+                    "appearance-reset",
+                    IconName::RotateCw,
+                    "恢复默认",
+                    false,
+                    p,
+                    state.click_ctx(cx, |this, cx| this.reset_appearance(cx)),
+                ),
             )),
     )
 }
@@ -489,7 +503,7 @@ fn files(
                                     )
                                     .child(
                                         div()
-                                            .font_family("Consolas")
+                                            .font(widgets::mono_font())
                                             .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                                             .text_color(p.muted)
                                             .child(data_dir),
@@ -501,6 +515,14 @@ fn files(
                             .flex()
                             .flex_row()
                             .gap_2()
+                            .child(widgets::icon_button(
+                                "path-open",
+                                IconName::FolderOpen,
+                                "打开",
+                                false,
+                                p,
+                                state.click(cx, |this, _| this.open_data_dir()),
+                            ))
                             .child(widgets::icon_button(
                                 "path-edit",
                                 IconName::Settings2,
@@ -560,7 +582,7 @@ fn about(
                 "settings.json / layouts.json",
                 div()
                     .text_size(px(widgets::fs(widgets::FONT_SMALL)))
-                    .font_family("Consolas")
+                    .font(widgets::mono_font())
                     .child(winsnap_core::paths::data_dir().display().to_string()),
             )),
     )
@@ -669,7 +691,7 @@ fn path_row(path: String, p: &Palette) -> impl IntoElement {
         .child(Icon::new(IconName::File).size(px(12.)).text_color(p.muted))
         .child(
             div()
-                .font_family("Consolas")
+                .font(widgets::mono_font())
                 .text_size(px(widgets::FONT_SMALL))
                 .text_color(p.muted)
                 .child(path),
@@ -794,7 +816,7 @@ fn keycap(p: &Palette, text: &str) -> impl IntoElement {
         .bg(p.panel_alt)
         .border_1()
         .border_color(p.border)
-        .font_family("Consolas")
+        .font(widgets::mono_font())
         .text_size(px(widgets::FONT_SMALL))
         .text_color(p.fg)
         .child(text.to_string())

@@ -246,7 +246,7 @@ fn row_el(
                 .flex_shrink_0()
                 .flex()
                 .justify_end()
-                .font_family("Consolas")
+                .font(widgets::mono_font())
                 .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                 .text_color(p.muted)
                 .child(format!("{}, {}", row.x, row.y)),
@@ -257,7 +257,7 @@ fn row_el(
                 .flex_shrink_0()
                 .flex()
                 .justify_end()
-                .font_family("Consolas")
+                .font(widgets::mono_font())
                 .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                 .text_color(p.muted)
                 .child(format!("{}×{}", row.w, row.h)),

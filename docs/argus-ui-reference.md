@@ -297,13 +297,18 @@ UI 用 JSON 步骤文件驱动隐藏实例截图/断言（`tools/window-probe/st
 | 关闭 | 底 `control`、边 `stroke`、图标 `muted` |
 | tooltip | 随状态换文案 |
 
-### 10.5 检测速率（`layout.rs:39,44` + `open_interval_menu`）
+### 10.5 检测速率（`layout.rs:49` + `open_interval_menu`）
 
 | 项 | 值 |
 |---|---|
-| 位置 | **状态栏右端**（`RATE = "status-rate"`），不是顶栏 |
-| 选项 | 500 / 1000 / 2000 / 5000 ms，菜单里勾选当前项 |
-| winsnap 现状 | 状态栏小按钮，点击轮换四档（菜单待做） |
+| 位置 | **状态栏右端**（`RATE = "status-rate"`，`layout.rs:42`），不是顶栏 |
+| 选项 | 500 / 1000 / 2000 / 5000 ms（`INTERVALS`，`layout.rs:49`），菜单里勾选当前项 |
+| 菜单挂点 | 控件上方、右对齐，距控件上沿 4（`open_anchored(Side::Above)`，`layout.rs:1412`） |
+| 选项文案 | `每 {seconds} 秒`（`locales/zh-CN/shell.json:31`） |
+| 当前项 | 行首 `CheckIcon`，16 的图标槽（`menus.rs:1169-1199`） |
+| 菜单项 / 面板 | 行高 30、左右 10、间距 10、圆角 4；面板内边距 4、最小宽 220、圆角 8、1 px `stroke-strong`（`menus.rs:5-12,1186-1189,1268-1270`） |
+| 触发控件 | `status-rate` 胶囊：高 20、圆角 full、1 px stroke；`pl 7 / pr 6`、间距 6、尾部 `ChevronUp` 12（`layout.rs:1984-2024`） |
+| winsnap 现状 | 菜单已实现（勾选当前项，点击选项写 `settings.refresh_ms`）；无暂停按钮（winsnap 没有暂停语义） |
 
 ### 10.6 图标别名（`assets.rs:28-116`）
 
