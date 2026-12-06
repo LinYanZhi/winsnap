@@ -746,9 +746,9 @@ use gpui_kit::assets::IconName as AssetIcon;
 /// 右侧的视图切换：按应用 / 进程树 / 列表（Argus 放在导航栏右侧）
 fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
     let items = [
-        (IconName::LayoutDashboard, "按应用分组"),
-        (IconName::SquareTerminal, "按进程树"),
-        (IconName::Frame, "列表"),
+        (AssetIcon::LayoutList, "按应用分组"),
+        (AssetIcon::ListTree, "按进程树"),
+        (AssetIcon::Rows3, "列表"),
     ];
     let mut row = div()
         .flex()
