@@ -122,7 +122,15 @@ fn table(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll();
+    // 按应用分组：组头可折叠（Argus 的进程分组同构）
+    let mut current: Option<&str> = None;
     for row in rows {
+        if current != Some(row.app.as_str()) {
+            current = Some(row.app.as_str());
+            let count = rows.iter().filter(|r| r.app == row.app).count();
+            let collapsed = state.collapsed.contains(&row.app);
+            list = list.child(group_header(state, cx, p, &row.app, count, collapsed));
+        }
         list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
     }
 
@@ -438,4 +446,50 @@ fn app_icon(state: &AppState, app: &str, size: f32) -> AnyElement {
             .into_any_element(),
         None => widgets::app_badge(app, size).into_any_element(),
     }
+}
+
+/// 分组头：折叠箭头 + 应用名 + 窗口数
+fn group_header(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    app: &str,
+    count: usize,
+    collapsed: bool,
+) -> impl IntoElement {
+    let name = app.to_string();
+    let chevron = if collapsed {
+        IconName::ChevronRight
+    } else {
+        IconName::ChevronDown
+    };
+    div()
+        .id(SharedString::from(format!("grp-{app}")))
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .px(px(10.))
+        .h(px(28.))
+        .flex_shrink_0()
+        .bg(p.panel_alt)
+        .border_b_1()
+        .border_color(p.border)
+        .cursor_pointer()
+        .hover(move |d| d.bg(p.hover))
+        .on_click(state.click(cx, move |this, _| this.toggle_group(&name)))
+        .child(Icon::new(chevron).size(px(12.)).text_color(p.muted))
+        .child(
+            div()
+                .text_size(px(widgets::FONT_SMALL))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(p.fg)
+                .child(app.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(widgets::FONT_TINY))
+                .text_color(p.faint)
+                .child(count.to_string()),
+        )
 }

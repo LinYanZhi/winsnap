@@ -3,6 +3,8 @@
 //! 本 crate 不依赖任何 UI 框架，托盘版（winsnap.exe）与 GUI 版（winsnap-gui.exe）
 //! 共用同一套窗口操作与持久化逻辑，避免两套后端。
 
+#[cfg(windows)]
+pub mod daemon;
 pub mod geometry;
 #[cfg(windows)]
 pub mod hotkey_win;

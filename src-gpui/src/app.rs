@@ -29,7 +29,7 @@ use winsnap_core::layouts::{Layout, LayoutStore, Zone};
 use winsnap_core::paths;
 use winsnap_core::settings::Settings;
 use winsnap_core::shortcuts::Hotkey;
-use winsnap_core::{hotkey_win, ops, tray_icon, win32, windows};
+use winsnap_core::{daemon, hotkey_win, ops, tray_icon, win32, windows};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -124,6 +124,8 @@ pub struct AppState {
     tray_noted: bool,
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
+    /// 折叠的分组（按应用名）
+    pub collapsed: std::collections::HashSet<String>,
 }
 
 impl AppState {
@@ -159,6 +161,7 @@ impl AppState {
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
             tray_noted: false,
             menu: None,
+            collapsed: std::collections::HashSet::new(),
         };
         state.reload_windows();
 
@@ -193,9 +196,13 @@ impl AppState {
         // 系统托盘图标（等窗口创建出来再挂）
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(Duration::from_millis(1000)).await;
-            let _ = this.update(cx, |_this, _cx| {
+            let _ = this.update(cx, |this, _cx| {
                 if let Some(win) = windows::own() {
                     tray_icon::spawn(win.hwnd);
+                }
+                // Alt+鼠标 / Alt+方向键 / Alt+6 这些热键在托盘版里；只开 GUI 时补拉起它
+                if !daemon::tray_running() && daemon::ensure_tray() {
+                    this.status = "已自动拉起托盘版（Alt+热键可用）".to_string();
                 }
             });
         })
@@ -277,20 +284,29 @@ impl AppState {
         self.selected.and_then(|h| self.rows.iter().find(|r| r.hwnd == h))
     }
 
-    /// 经过顶栏搜索过滤后的窗口（应用名 / 标题 / PID）
+    /// 经过搜索过滤 + 分组折叠后的窗口（应用名 / 标题 / PID）
     pub fn visible_rows(&self) -> Vec<&WindowRow> {
         let q = self.query.trim().to_lowercase();
-        if q.is_empty() {
-            return self.rows.iter().collect();
-        }
         self.rows
             .iter()
+            .filter(|r| !self.collapsed.contains(&r.app))
             .filter(|r| {
-                r.app.to_lowercase().contains(&q)
+                q.is_empty()
+                    || r.app.to_lowercase().contains(&q)
                     || r.title.to_lowercase().contains(&q)
                     || r.pid.to_string().contains(&q)
             })
             .collect()
+    }
+
+    /// 折叠 / 展开一个应用分组。
+    pub fn toggle_group(&mut self, app: &str) {
+        if !self.collapsed.remove(app) {
+            self.collapsed.insert(app.to_string());
+            if self.selected_row().map(|r| r.app == app).unwrap_or(false) {
+                self.selected = None;
+            }
+        }
     }
 
     /// 重新读取设置与布局（托盘版可能刚改过）。
