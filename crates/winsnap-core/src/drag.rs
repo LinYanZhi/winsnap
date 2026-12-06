@@ -128,10 +128,8 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
                 }
             }
             WM_MOUSEMOVE => {
-                if DRAG.lock().unwrap().active {
-                    // 拖拽期间吞掉移动，避免下面的窗口跟着动
-                    return LRESULT(1);
-                }
+                // 不能吞移动：WH_MOUSE_LL 返回非 0 会连光标一起冻住（用户反馈「鼠标动不了」）。
+                // 光标照常走，窗口位置由轮询线程跟着改。
             }
             WM_LBUTTONUP | WM_RBUTTONUP => {
                 let mode = DRAG.lock().unwrap().mode;
@@ -139,7 +137,6 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
                     || (wparam.0 as u32 == WM_RBUTTONUP && mode == 2);
                 if is_match && DRAG.lock().unwrap().active {
                     RELEASED.store(true, Ordering::Relaxed);
-                    return LRESULT(1);
                 }
             }
             _ => {}
