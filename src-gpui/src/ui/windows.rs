@@ -56,8 +56,8 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .flex_1()
                 .min_h_0()
                 .child(table(state, cx, p, &rows, selected))
-                // 字号 ≥140% 时收起详情面板，把宽度让给列表
-                .when(widgets::font_scale() < 1.4, |d| {
+                // 字号 ≥140% 或窗口较窄时收起详情面板，把宽度让给列表
+                .when(widgets::font_scale() < 1.4 && state.window_width() >= 1080., |d| {
                     d.child(detail(state, cx, p, selected_row))
                 }),
         )

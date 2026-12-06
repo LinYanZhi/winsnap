@@ -87,37 +87,57 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .h_full()
                 .child(
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .px(px(24.))
-                        .pt_2()
-                        .pb_3()
-                        .child(
-                            div()
-                                .text_size(px(widgets::fs(widgets::FONT_METRIC)))
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(TABS[tab].0),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
-                                .text_color(p.muted)
-                                .child("与托盘版共用同一份 settings.json，改动立即生效"),
-                        ),
-                )
-                .child(
-                    div()
                         .id("settings-scroll")
                         .flex()
                         .flex_col()
-                        .gap_3()
                         .flex_1()
                         .min_h_0()
                         .overflow_y_scroll()
-                        .px(px(24.))
                         .pb_4()
-                        .child(div().max_w(px(820.)).flex().flex_col().gap_3().child(panel)),
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .w_full()
+                                .justify_center()
+                                .px(px(24.))
+                                .child(
+                                    div()
+                                        .w_full()
+                                        .min_w_0()
+                                        .max_w(px(860.))
+                                        .flex()
+                                        .flex_col()
+                                        .gap_3()
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_col()
+                                                .gap_1()
+                                                .pt_2()
+                                                .pb_3()
+                                                .child(
+                                                    div()
+                                                        .text_size(px(widgets::fs(
+                                                            widgets::FONT_METRIC,
+                                                        )))
+                                                        .font_weight(FontWeight::MEDIUM)
+                                                        .child(TABS[tab].0),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .text_size(px(widgets::fs(
+                                                            widgets::FONT_SMALL,
+                                                        )))
+                                                        .text_color(p.muted)
+                                                        .child(
+                                                            "与托盘版共用同一份 settings.json，改动立即生效",
+                                                        ),
+                                                ),
+                                        )
+                                        .child(panel),
+                                )
+                        ),
                 )
                 .child(
                     div()

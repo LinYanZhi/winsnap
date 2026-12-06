@@ -543,6 +543,11 @@ impl AppState {
         }
     }
 
+    /// 当前窗口宽度（物理像素，用于窄窗适配）。
+    pub fn window_width(&self) -> f32 {
+        windows::own().map(|w| w.w as f32).unwrap_or(1200.0)
+    }
+
     /// 记住窗口位置与大小（最大化时不记）。
     pub fn save_window_bounds(&mut self) {
         let Some(win) = windows::own() else {

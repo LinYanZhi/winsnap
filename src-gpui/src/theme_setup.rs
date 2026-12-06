@@ -23,10 +23,10 @@ pub fn apply(cx: &mut App, dark: bool) {
 
     let theme = cx.global_mut::<Theme>();
     if dark {
-        theme.background = rgb(0x202020).into();
-        theme.sidebar = rgb(0x282828).into();
-        theme.title_bar = rgb(0x202020).into();
-        theme.border = rgb(0x303030).into();
+        theme.background = rgb(0x232323).into();
+        theme.sidebar = rgb(0x2b2b2b).into();
+        theme.title_bar = rgb(0x232323).into();
+        theme.border = rgb(0x3a3a3a).into();
         theme.foreground = rgb(0xf1f2f6).into();
         theme.muted_foreground = rgb(0xa9adbb).into();
         theme.primary = rgb(0x4cc2ff).into();
