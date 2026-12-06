@@ -138,6 +138,8 @@ pub struct AppState {
     pub menu: Option<MenuPos>,
     /// 窗口列表展示方式：0 分组 / 1 列表 / 2 树
     pub view_mode: u8,
+    /// 设置页滚动句柄（导航跳转用）
+    pub settings_scroll: gpui_kit::ScrollHandle,
     /// 设置页当前分类
     pub settings_tab: usize,
     /// 关闭确认对话框是否打开
@@ -219,6 +221,7 @@ impl AppState {
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
             view_mode: 0,
+            settings_scroll: gpui_kit::ScrollHandle::new(),
             settings_tab: 0,
             close_ask: false,
             close_remember: false,

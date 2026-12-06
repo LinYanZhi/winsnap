@@ -63,15 +63,58 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
             .into_any_element()
     });
 
-    let panel: AnyElement = match tab {
-        0 => appearance(state, cx, p, &s).into_any_element(),
-        1 => interaction(state, cx, p, &s).into_any_element(),
-        2 => windows_section(state, cx, p, &s).into_any_element(),
-        3 => hotkeys(state, cx, p, &s).into_any_element(),
-        4 => placement(state, cx, p, &s).into_any_element(),
-        5 => files(state, cx, p, editor).into_any_element(),
-        _ => about(state, cx, p).into_any_element(),
+    let scroll = state.settings_scroll.clone();
+    let wide = |el: AnyElement| {
+        div()
+            .w_full()
+            .max_w(px(860.))
+            .flex_shrink_0()
+            .child(el)
+            .into_any_element()
     };
+
+    // 全部设置从上到下连续排列；左侧导航只负责跳转
+    let mut list = div()
+        .id("settings-scroll")
+        .flex()
+        .flex_col()
+        .items_center()
+        .gap_3()
+        .px(px(24.))
+        .pt_2()
+        .pb_4()
+        .flex_1()
+        .min_h_0()
+        .w_full()
+        .overflow_y_scroll()
+        .track_scroll(&scroll);
+
+    list = list.child(wide(
+        div()
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .text_size(px(widgets::fs(widgets::FONT_METRIC)))
+                    .font_weight(FontWeight::MEDIUM)
+                    .child("设置"),
+            )
+            .child(
+                div()
+                    .text_size(px(widgets::fs(widgets::FONT_SMALL)))
+                    .text_color(p.muted)
+                    .child("与托盘版共用同一份 settings.json，改动立即生效"),
+            )
+            .into_any_element(),
+    ));
+    list = list.child(wide(appearance(state, cx, p, &s).into_any_element()));
+    list = list.child(wide(interaction(state, cx, p, &s).into_any_element()));
+    list = list.child(wide(windows_section(state, cx, p, &s).into_any_element()));
+    list = list.child(wide(hotkeys(state, cx, p, &s).into_any_element()));
+    list = list.child(wide(placement(state, cx, p, &s).into_any_element()));
+    list = list.child(wide(files(state, cx, p, editor).into_any_element()));
+    list = list.child(wide(about(state, cx, p).into_any_element()));
 
     div()
         .flex()
@@ -85,60 +128,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .flex_1()
                 .min_w_0()
                 .h_full()
-                .child(
-                    div()
-                        .id("settings-scroll")
-                        .flex()
-                        .flex_col()
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .pb_4()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .w_full()
-                                .justify_center()
-                                .px(px(24.))
-                                .child(
-                                    div()
-                                        .w_full()
-                                        .min_w_0()
-                                        .max_w(px(860.))
-                                        .flex()
-                                        .flex_col()
-                                        .gap_3()
-                                        .child(
-                                            div()
-                                                .flex()
-                                                .flex_col()
-                                                .gap_1()
-                                                .pt_2()
-                                                .pb_3()
-                                                .child(
-                                                    div()
-                                                        .text_size(px(widgets::fs(
-                                                            widgets::FONT_METRIC,
-                                                        )))
-                                                        .font_weight(FontWeight::MEDIUM)
-                                                        .child(TABS[tab].0),
-                                                )
-                                                .child(
-                                                    div()
-                                                        .text_size(px(widgets::fs(
-                                                            widgets::FONT_SMALL,
-                                                        )))
-                                                        .text_color(p.muted)
-                                                        .child(
-                                                            "与托盘版共用同一份 settings.json，改动立即生效",
-                                                        ),
-                                                ),
-                                        )
-                                        .child(panel),
-                                )
-                        ),
-                )
+                .child(list)
                 .child(
                     div()
                         .px(px(24.))
@@ -179,7 +169,11 @@ fn nav(state: &AppState, cx: &mut Context<AppState>, p: &Palette, tab: usize) ->
                 .cursor_pointer()
                 .when(active, |d| d.bg(p.panel_alt))
                 .hover(move |d| d.bg(p.hover))
-                .on_click(state.click(cx, move |this, _| this.settings_tab = i))
+                .on_click(state.click(cx, move |this, _| {
+                    this.settings_tab = i;
+                    // 第 0 个是页面标题，各分类从 1 开始
+                    this.settings_scroll.scroll_to_item(i + 1);
+                }))
                 .when(active, |d| {
                     d.child(
                         div()
