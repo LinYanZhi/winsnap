@@ -32,9 +32,12 @@ pub fn spawn() -> bool {
     std::thread::Builder::new()
         .name("winsnap-drag-hook".into())
         .spawn(|| unsafe {
-            if SetWindowsHookExW(WH_MOUSE_LL, Some(hook_proc), None, 0).is_err() {
+            let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(hook_proc), None, 0);
+            log(&format!("hook install ok={}", hook.is_ok()));
+            if hook.is_err() {
                 return;
             }
+            log("hook thread running");
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
         })

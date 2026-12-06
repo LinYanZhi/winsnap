@@ -284,7 +284,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                             "GUI 版（与托盘版共用 winsnap-core）",
                             div()
                                 .text_size(px(widgets::fs(widgets::FONT_SMALL)))
-                                .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
+                                .child(format!("v{} · 构建 {}", env!("CARGO_PKG_VERSION"), env!("BUILD_STAMP"))),
                         ))
                         .child(row(
                             p,
