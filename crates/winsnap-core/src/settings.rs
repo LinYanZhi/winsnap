@@ -47,6 +47,15 @@ pub struct Settings {
     /// 界面字号百分比（100 = 默认）
     #[serde(skip_serializing_if = "is_hundred")]
     pub font_scale_percent: u32,
+    /// 检测间隔（毫秒，500/1000/2000/5000）
+    #[serde(skip_serializing_if = "is_interval_default")]
+    pub refresh_ms: u64,
+    /// 显示设置左侧导航
+    #[serde(skip_serializing_if = "is_true")]
+    pub show_sidebar: bool,
+    /// 显示「当前窗口」详情面板
+    #[serde(skip_serializing_if = "is_true")]
+    pub show_details: bool,
     /// 隐藏系统窗口（TextInputHost / Program Manager 等）
     #[serde(skip_serializing_if = "is_false")]
     pub hide_system: bool,
@@ -99,6 +108,10 @@ fn is_780(v: &i32) -> bool {
     *v == 780
 }
 
+fn is_interval_default(v: &u64) -> bool {
+    *v == 1000
+}
+
 fn is_75(v: &u32) -> bool {
     *v == 75
 }
@@ -140,6 +153,9 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             theme: "system".to_string(),
             font_scale_percent: 100,
+            refresh_ms: 1000,
+            show_sidebar: true,
+            show_details: true,
             hide_system: false,
             tab_indicator_percent: 75,
             col_app: 200,

@@ -169,6 +169,15 @@ pub(crate) fn dlog(msg: &str) {
     }
 }
 
+/// 检测间隔的展示文案。
+pub fn interval_label(ms: u64) -> String {
+    if ms % 1000 == 0 {
+        format!("{}s", ms / 1000)
+    } else {
+        format!("{:.1}s", ms as f32 / 1000.0)
+    }
+}
+
 /// 常见系统窗口（隐藏系统窗口时过滤掉）。
 fn is_system_app(app: &str) -> bool {
     const SYSTEM: [&str; 10] = [
@@ -457,6 +466,30 @@ impl AppState {
                 self.selected = None;
             }
         }
+    }
+
+    /// 切换左侧导航显示。
+    pub fn toggle_sidebar(&mut self) {
+        self.settings.show_sidebar = !self.settings.show_sidebar;
+        self.save_settings();
+    }
+
+    /// 切换「当前窗口」详情面板。
+    pub fn toggle_details(&mut self) {
+        self.settings.show_details = !self.settings.show_details;
+        self.save_settings();
+    }
+
+    /// 轮换检测间隔：0.5s → 1s → 2s → 5s。
+    pub fn cycle_interval(&mut self) {
+        const INTERVALS: [u64; 4] = [500, 1000, 2000, 5000];
+        let idx = INTERVALS
+            .iter()
+            .position(|ms| *ms == self.settings.refresh_ms)
+            .unwrap_or(1);
+        self.settings.refresh_ms = INTERVALS[(idx + 1) % INTERVALS.len()];
+        self.save_settings();
+        self.status = format!("检测间隔：{}", interval_label(self.settings.refresh_ms));
     }
 
     /// 重新读取设置与布局（托盘版可能刚改过）。

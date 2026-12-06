@@ -6,7 +6,7 @@ use std::borrow::Cow;
 
 use gpui_kit::assets::__private::{AssetSource, Result, SharedString};
 
-gpui_kit::assets::icon_assets!(ExtraAssets, [Pin, PinOff, LayoutList, ListTree, Rows3, EyeOff, PanelLeft, LayoutTemplate, Settings]);
+gpui_kit::assets::icon_assets!(ExtraAssets, [Pin, PinOff, LayoutList, ListTree, Rows3, EyeOff, PanelLeft, PanelRight, LayoutTemplate, LayoutGrid, List, Settings]);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct AppAssets;

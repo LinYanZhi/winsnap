@@ -453,23 +453,23 @@ fn tab_bar(
                 .pr_2()
                 .child(view_toggle(state, cx, p))
                 .child(hide_system_toggle(state, cx, p))
-                .child(
-                    div()
-                        .id("tabbar-reload")
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .w(px(32.))
-                        .h(px(32.))
-                        .rounded(px(4.))
-                        .border_1()
-                        .border_color(p.border)
-                        .bg(p.control)
-                        .text_color(p.muted)
-                        .hover(|d| d.bg(p.hover).text_color(p.fg))
-                        .on_click(state.click(cx, |this, _| this.refresh_config()))
-                        .child(Icon::new(IconName::RefreshCw).size(px(16.))),
-                ),
+                .child(bar_button(
+                    "bar-sidebar",
+                    AssetIcon::PanelLeft,
+                    !state.settings.show_sidebar,
+                    "显示/隐藏左侧导航",
+                    state.click(cx, |this, _| this.toggle_sidebar()),
+                    p,
+                ))
+                .child(bar_button(
+                    "bar-details",
+                    AssetIcon::PanelRight,
+                    !state.settings.show_details,
+                    "显示/隐藏详情面板",
+                    state.click(cx, |this, _| this.toggle_details()),
+                    p,
+                ))
+                .child(interval_button(state, cx, p)),
         )
         .child(indicator)
 }
@@ -731,9 +731,9 @@ use gpui_kit::assets::IconName as AssetIcon;
 /// 右侧的视图切换：按应用 / 进程树 / 列表（Argus 放在导航栏右侧）
 fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
     let items = [
-        (AssetIcon::LayoutList, "按应用分组"),
+        (AssetIcon::LayoutGrid, "按应用分组"),
         (AssetIcon::ListTree, "按进程树"),
-        (AssetIcon::Rows3, "列表"),
+        (AssetIcon::List, "列表"),
     ];
     // Argus segments：轨道 gap 2 / p 2 / 1px stroke / radius 6 / bg layer；
     // 选项 26 高、图标两侧 8，选中是 control-checked 灰块（半径 4）
@@ -814,4 +814,66 @@ fn hide_system_toggle(
         .on_click(state.click(cx, |this, _| this.toggle_hide_system()))
         .cursor_pointer()
         .child(Icon::new(AssetIcon::EyeOff).size(px(16.)))
+}
+
+/// 顶栏 32px 工具按钮（Argus tool_face：h32、radius4、1px stroke、control 底）
+fn bar_button(
+    id: &'static str,
+    icon: AssetIcon,
+    dimmed: bool,
+    tip: &'static str,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    p: &Palette,
+) -> impl IntoElement {
+    div()
+        .id(SharedString::from(id))
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(32.))
+        .h(px(32.))
+        .flex_shrink_0()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(p.border)
+        .bg(p.control)
+        .text_color(if dimmed { p.muted } else { p.fg })
+        .hover(move |d| d.bg(p.control_hover))
+        .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
+        .on_click(on_click)
+        .cursor_pointer()
+        .child(Icon::new(icon).size(px(16.)))
+}
+
+/// 检测间隔：显示当前值，点击轮换 0.5s / 1s / 2s / 5s。
+fn interval_button(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> impl IntoElement {
+    let label = crate::app::interval_label(state.settings.refresh_ms);
+    div()
+        .id("bar-interval")
+        .flex()
+        .items_center()
+        .justify_center()
+        .h(px(32.))
+        .px(px(10.))
+        .flex_shrink_0()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(p.border)
+        .bg(p.control)
+        .text_color(p.fg)
+        .hover(move |d| d.bg(p.control_hover))
+        .tooltip(move |window, cx| {
+            Tooltip::new("检测间隔（点击切换 0.5s / 1s / 2s / 5s）").build(window, cx)
+        })
+        .on_click(state.click(cx, |this, _| this.cycle_interval()))
+        .cursor_pointer()
+        .child(
+            div()
+                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
+                .child(label),
+        )
 }
