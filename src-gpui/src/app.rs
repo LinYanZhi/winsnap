@@ -27,13 +27,6 @@ impl Page {
         }
     }
 
-    pub fn hint(self) -> &'static str {
-        match self {
-            Page::Windows => "实时窗口列表 · 选中后可摆位",
-            Page::Layouts => "区域预设 · 点区域套用",
-            Page::Settings => "与托盘版共用 settings.json",
-        }
-    }
 
     /// `--page windows|layouts|settings`（也用于截图核对）
     pub fn from_arg(s: &str) -> Option<Page> {

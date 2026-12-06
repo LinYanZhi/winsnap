@@ -16,8 +16,6 @@ pub struct Palette {
     pub selection: Hsla,
     pub accent: Hsla,
     pub primary: Hsla,
-    pub danger: Hsla,
-    pub success: Hsla,
 }
 
 impl Palette {
@@ -32,8 +30,6 @@ impl Palette {
             selection: t.selection,
             accent: t.accent,
             primary: t.primary,
-            danger: t.danger,
-            success: t.success,
         }
     }
 }
@@ -64,17 +60,6 @@ pub fn cell_w(text: impl Into<String>, width: f32, p: &Palette) -> impl IntoElem
     div()
         .w(px(width))
         .flex_shrink_0()
-        .overflow_hidden()
-        .whitespace_nowrap()
-        .text_color(p.muted)
-        .child(text.into())
-}
-
-/// 占据剩余宽度的表格单元
-pub fn cell_flex(text: impl Into<String>, p: &Palette) -> impl IntoElement {
-    div()
-        .flex_1()
-        .min_w_0()
         .overflow_hidden()
         .whitespace_nowrap()
         .text_color(p.muted)
