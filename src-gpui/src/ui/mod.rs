@@ -460,13 +460,16 @@ fn tab_bar(
                         .flex()
                         .items_center()
                         .justify_center()
-                        .w(px(26.))
-                        .h(px(26.))
-                        .rounded(px(6.))
-                        .cursor_pointer()
-                        .hover(|d| d.bg(p.accent))
+                        .w(px(32.))
+                        .h(px(32.))
+                        .rounded(px(4.))
+                        .border_1()
+                        .border_color(p.border)
+                        .bg(p.control)
+                        .text_color(p.muted)
+                        .hover(|d| d.bg(p.hover).text_color(p.fg))
                         .on_click(state.click(cx, |this, _| this.refresh_config()))
-                        .child(Icon::new(IconName::RefreshCw).size(px(16.)).text_color(p.muted)),
+                        .child(Icon::new(IconName::RefreshCw).size(px(16.))),
                 ),
         )
         .child(indicator)
@@ -733,15 +736,7 @@ fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
         (AssetIcon::ListTree, "按进程树"),
         (AssetIcon::Rows3, "列表"),
     ];
-    let mut row = div()
-        .flex()
-        .flex_row()
-        .gap_1()
-        .p_1()
-        .rounded(px(6.))
-        .bg(p.control)
-        .border_1()
-        .border_color(p.border);
+    let mut row = div().flex().flex_row().gap_2();
     for (i, (icon, tip)) in items.into_iter().enumerate() {
         let active = state.view_mode as usize == i;
         row = row.child(
@@ -750,31 +745,23 @@ fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
                 .flex()
                 .items_center()
                 .justify_center()
-                .w(px(24.))
-                .h(px(24.))
+                .w(px(32.))
+                .h(px(32.))
+                .flex_shrink_0()
                 .rounded(px(4.))
-                .cursor_pointer()
-                // Argus：选中是灰色高亮，不用强调蓝
+                .border_1()
+                .border_color(p.border)
+                .when(active, |d| d.bg(p.control_checked))
+                .when(!active, |d| d.bg(p.control))
                 .text_color(if active { p.fg } else { p.muted })
-                .when(active, |d| d.bg(selected_bg(p)))
-                .hover(move |d| {
-                    d.bg(if active { selected_bg(p) } else { p.hover })
-                        .text_color(if active { p.fg } else { p.fg })
-                })
+                .hover(move |d| d.bg(if active { p.control_checked } else { p.hover }).text_color(p.fg))
                 .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
                 .on_click(state.click(cx, move |s, _| s.view_mode = i as u8))
-                .child(Icon::new(icon).size(px(15.))),
+                .cursor_pointer()
+                .child(Icon::new(icon).size(px(16.))),
         );
     }
     row
-}
-
-/// 选中态的灰色高亮（Argus 的 control_checked 观感：白 12% 叠在 #282828 上）。
-fn selected_bg(_p: &Palette) -> Hsla {
-    Hsla {
-        a: 0.12,
-        ..rgb(0xffffff).into()
-    }
 }
 /// 隐藏系统窗口的开关（眼睛图标）
 fn hide_system_toggle(
@@ -788,17 +775,18 @@ fn hide_system_toggle(
         .flex()
         .items_center()
         .justify_center()
-        .w(px(26.))
-        .h(px(26.))
-        .rounded(px(6.))
-        .cursor_pointer()
+        .w(px(32.))
+        .h(px(32.))
+        .flex_shrink_0()
+        .rounded(px(4.))
+        .border_1()
+        .border_color(p.border)
+        .when(on, |d| d.bg(p.control_checked))
+        .when(!on, |d| d.bg(p.control))
         .text_color(if on { p.fg } else { p.muted })
-        .when(on, |d| d.bg(selected_bg(p)))
-        .hover(move |d| {
-            d.bg(if on { selected_bg(p) } else { p.hover })
-                .text_color(p.fg)
-        })
+        .hover(move |d| d.bg(if on { p.control_checked } else { p.hover }).text_color(p.fg))
         .tooltip(|window, cx| Tooltip::new("隐藏系统窗口").build(window, cx))
         .on_click(state.click(cx, |this, _| this.toggle_hide_system()))
+        .cursor_pointer()
         .child(Icon::new(AssetIcon::EyeOff).size(px(16.)))
 }
