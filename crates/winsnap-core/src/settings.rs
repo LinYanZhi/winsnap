@@ -47,6 +47,9 @@ pub struct Settings {
     /// 界面字号百分比（100 = 默认）
     #[serde(skip_serializing_if = "is_hundred")]
     pub font_scale_percent: u32,
+    /// 隐藏系统窗口（TextInputHost / Program Manager 等）
+    #[serde(skip_serializing_if = "is_false")]
+    pub hide_system: bool,
     /// 标签指示条占内容宽度的百分比（默认 75）
     #[serde(skip_serializing_if = "is_75")]
     pub tab_indicator_percent: u32,
@@ -137,6 +140,7 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             theme: "system".to_string(),
             font_scale_percent: 100,
+            hide_system: false,
             tab_indicator_percent: 75,
             col_app: 200,
             col_pos: 100,

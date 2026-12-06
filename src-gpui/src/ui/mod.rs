@@ -452,6 +452,8 @@ fn tab_bar(
                 .items_center()
                 .gap_4()
                 .pr_2()
+                .child(view_toggle(state, cx, p))
+                .child(hide_system_toggle(state, cx, p))
                 .child(stat_dot("可见", count, p.muted, p))
                 .child(stat_dot("置顶", pinned, p.warning, p))
                 .child(stat_dot("最小化", minimized, p.success, p))
@@ -736,5 +738,78 @@ fn close_dialog(
                             state.click(cx, |this, cx| this.close_exit(cx)),
                         )),
                 ),
+        )
+}
+
+use gpui_kit::assets::IconName as AssetIcon;
+
+/// 右侧的视图切换：按应用 / 进程树 / 列表（Argus 放在导航栏右侧）
+fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    let items = [
+        (IconName::LayoutDashboard, "按应用分组"),
+        (IconName::SquareTerminal, "按进程树"),
+        (IconName::Frame, "列表"),
+    ];
+    let mut row = div()
+        .flex()
+        .flex_row()
+        .gap_1()
+        .p_1()
+        .rounded(px(6.))
+        .bg(p.control)
+        .border_1()
+        .border_color(p.border);
+    for (i, (icon, tip)) in items.into_iter().enumerate() {
+        let active = state.view_mode as usize == i;
+        row = row.child(
+            div()
+                .id(SharedString::from(format!("view-{i}")))
+                .flex()
+                .items_center()
+                .justify_center()
+                .w(px(24.))
+                .h(px(24.))
+                .rounded(px(4.))
+                .cursor_pointer()
+                .when(active, |d| d.bg(p.primary))
+                .hover(move |d| d.bg(if active { p.primary } else { p.hover }))
+                .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
+                .on_click(state.click(cx, move |s, _| s.view_mode = i as u8))
+                .child(
+                    Icon::new(icon)
+                        .size(px(15.))
+                        .text_color(if active { p.on_accent } else { p.muted }),
+                ),
+        );
+    }
+    row
+}
+
+/// 隐藏系统窗口的开关（眼睛图标）
+fn hide_system_toggle(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> impl IntoElement {
+    let on = state.settings.hide_system;
+    div()
+        .id("hide-system")
+        .flex()
+        .items_center()
+        .justify_center()
+        .w(px(26.))
+        .h(px(26.))
+        .rounded(px(6.))
+        .cursor_pointer()
+        .when(on, |d| d.bg(p.accent_soft))
+        .hover(move |d| d.bg(p.hover))
+        .tooltip(|window, cx| Tooltip::new("隐藏系统窗口").build(window, cx))
+        .on_click(state.click(cx, |this, _| {
+            this.toggle_hide_system();
+        }))
+        .child(
+            Icon::new(AssetIcon::EyeOff)
+                .size(px(16.))
+                .text_color(if on { p.primary } else { p.muted }),
         )
 }

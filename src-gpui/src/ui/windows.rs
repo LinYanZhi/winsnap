@@ -48,7 +48,6 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                     "用于摆位",
                 )),
         )
-        .child(div().flex().flex_row().justify_end().child(view_switch(state, cx, p)))
         .child(
             div()
                 .flex()
@@ -604,34 +603,4 @@ fn header_cell(
         );
     }
     cell
-}
-
-/// 展示方式切换：分组 / 列表 / 树
-fn view_switch(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
-    let mut row = div()
-        .flex()
-        .flex_row()
-        .gap_1()
-        .p_1()
-        .rounded(px(6.))
-        .bg(p.control)
-        .border_1()
-        .border_color(p.border);
-    for (i, label) in ["分组", "列表", "树"].iter().enumerate() {
-        let active = state.view_mode as usize == i;
-        row = row.child(
-            div()
-                .id(SharedString::from(format!("view-{i}")))
-                .px_2()
-                .py_1()
-                .rounded(px(4.))
-                .cursor_pointer()
-                .when(active, |d| d.bg(p.primary).text_color(p.on_accent))
-                .when(!active, |d| d.text_color(p.muted))
-                .hover(move |d| d.bg(if active { p.primary } else { p.hover }))
-                .on_click(state.click(cx, move |s, _| s.view_mode = i as u8))
-                .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).child(*label)),
-        );
-    }
-    row
 }

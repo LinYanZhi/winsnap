@@ -169,6 +169,23 @@ pub(crate) fn dlog(msg: &str) {
     }
 }
 
+/// 常见系统窗口（隐藏系统窗口时过滤掉）。
+fn is_system_app(app: &str) -> bool {
+    const SYSTEM: [&str; 10] = [
+        "TextInputHost",
+        "Windows 输入体验",
+        "Program Manager",
+        "ShellExperienceHost",
+        "StartMenuExperienceHost",
+        "SearchHost",
+        "LockApp",
+        "ApplicationFrameHost",
+        "SystemSettings",
+        "SecHealthUI",
+    ];
+    SYSTEM.iter().any(|s| s.eq_ignore_ascii_case(app))
+}
+
 impl AppState {
     pub fn new(window: &mut Window, cx: &mut Context<Self>, start_page: Page) -> Self {
         let scale = std::env::args()
@@ -354,9 +371,11 @@ impl AppState {
     /// 只按搜索词过滤（不受折叠影响），用于渲染分组头。
     pub fn filtered_rows(&self) -> Vec<&WindowRow> {
         let q = self.query.trim().to_lowercase();
+        let hide_system = self.settings.hide_system;
         let mut rows: Vec<&WindowRow> = self
             .rows
             .iter()
+            .filter(|r| !hide_system || !is_system_app(&r.app))
             .filter(|r| {
                 q.is_empty()
                     || r.app.to_lowercase().contains(&q)
@@ -848,6 +867,17 @@ impl AppState {
             self.save_settings();
         }
         self.col_drag = None;
+    }
+
+    /// 隐藏/显示系统窗口。
+    pub fn toggle_hide_system(&mut self) {
+        self.settings.hide_system = !self.settings.hide_system;
+        self.save_settings();
+        self.status = if self.settings.hide_system {
+            "已隐藏系统窗口".to_string()
+        } else {
+            "已显示系统窗口".to_string()
+        };
     }
 
     /// 调整标签指示条宽度百分比（40–100，步进 5）。
