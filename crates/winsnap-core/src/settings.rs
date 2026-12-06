@@ -47,10 +47,38 @@ pub struct Settings {
     /// 界面字号百分比（100 = 默认）
     #[serde(skip_serializing_if = "is_hundred")]
     pub font_scale_percent: u32,
+    /// 窗口表列宽（应用 / 位置 / 尺寸，像素）
+    #[serde(skip_serializing_if = "is_200")]
+    pub col_app: u32,
+    #[serde(skip_serializing_if = "is_100")]
+    pub col_pos: u32,
+    #[serde(skip_serializing_if = "is_92")]
+    pub col_size: u32,
+    /// 排序：-1 不排序，否则列号；sort_desc = 降序
+    #[serde(skip_serializing_if = "is_no_sort")]
+    pub sort_col: i32,
+    #[serde(skip_serializing_if = "is_false")]
+    pub sort_desc: bool,
 }
 
 fn is_hundred(v: &u32) -> bool {
     *v == 100
+}
+
+fn is_200(v: &u32) -> bool {
+    *v == 200
+}
+
+fn is_100(v: &u32) -> bool {
+    *v == 100
+}
+
+fn is_92(v: &u32) -> bool {
+    *v == 92
+}
+
+fn is_no_sort(v: &i32) -> bool {
+    *v < 0
 }
 
 fn is_system_theme(v: &String) -> bool {
@@ -70,6 +98,11 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             theme: "system".to_string(),
             font_scale_percent: 100,
+            col_app: 200,
+            col_pos: 100,
+            col_size: 92,
+            sort_col: -1,
+            sort_desc: false,
         }
     }
 }
@@ -179,5 +212,21 @@ mod tests {
         assert!(s.snap_screen);
         assert!(!s.animate);
         let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn column_widths_and_sort_round_trip() {
+        let mut s = Settings::default();
+        s.col_app = 240;
+        s.col_pos = 130;
+        s.sort_col = 2;
+        s.sort_desc = true;
+        let text = serde_json::to_string(&s).unwrap();
+        assert!(text.contains("col_app"));
+        let back: Settings = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.col_app, 240);
+        assert_eq!(back.col_pos, 130);
+        assert_eq!(back.sort_col, 2);
+        assert!(back.sort_desc);
     }
 }

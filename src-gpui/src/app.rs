@@ -159,6 +159,7 @@ impl AppState {
             }
         });
 
+        let saved = Settings::load();
         let mut state = Self {
             page: start_page,
             page_from: start_page.index() as f32,
@@ -174,16 +175,20 @@ impl AppState {
             path_edit: None,
             rows: Vec::new(),
             selected: None,
-            settings: Settings::load(),
+            settings: saved.clone(),
             layouts: LayoutStore::load().effective(),
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
             menu: None,
-            col_app: 200.0,
-            col_pos: 100.0,
-            col_size: 92.0,
+            col_app: saved.col_app as f32,
+            col_pos: saved.col_pos as f32,
+            col_size: saved.col_size as f32,
             col_drag: None,
-            sort: None,
+            sort: if saved.sort_col >= 0 {
+                Some((saved.sort_col as u8, saved.sort_desc))
+            } else {
+                None
+            },
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
         };
@@ -620,6 +625,12 @@ impl AppState {
     }
 
     pub fn end_col_drag(&mut self) {
+        if self.col_drag.is_some() {
+            self.settings.col_app = self.col_app.round() as u32;
+            self.settings.col_pos = self.col_pos.round() as u32;
+            self.settings.col_size = self.col_size.round() as u32;
+            self.save_settings();
+        }
         self.col_drag = None;
     }
 
