@@ -121,6 +121,13 @@ pub struct AppState {
     pub layouts: Vec<Layout>,
     pub layout_sel: usize,
     pub status: String,
+    /// 列宽（应用 / 位置 / 尺寸；标题自适应）
+    pub col_app: f32,
+    pub col_pos: f32,
+    pub col_size: f32,
+    /// 正在拖动的列宽：哪一列、起点鼠标 x、起点宽度
+    pub col_drag: Option<(u8, f32, f32)>,
+
     /// 排序：列（0 应用 / 1 标题 / 2 位置 / 3 尺寸）+ 是否降序
     pub sort: Option<(u8, bool)>,
 
@@ -166,6 +173,10 @@ impl AppState {
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
             menu: None,
+            col_app: 200.0,
+            col_pos: 100.0,
+            col_size: 92.0,
+            col_drag: None,
             sort: None,
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
@@ -572,6 +583,38 @@ impl AppState {
         self.zone_sel = Some(idx.min(layout.zones.len() - 1));
         self.layouts[self.layout_sel] = layout;
         self.status = "已删除分区".to_string();
+    }
+
+    /// 开始拖动列宽（col：0 应用 / 1 位置 / 2 尺寸）。
+    pub fn begin_col_drag(&mut self, col: u8, x: f32) {
+        let w = match col {
+            0 => self.col_app,
+            1 => self.col_pos,
+            _ => self.col_size,
+        };
+        self.col_drag = Some((col, x, w));
+    }
+
+    /// 拖动中：按鼠标位移改列宽（夹在 80..600）。
+    pub fn drag_col(&mut self, x: f32) {
+        let Some((col, start_x, start_w)) = self.col_drag else {
+            return;
+        };
+        let dx = x - start_x;
+        let w = match col {
+            0 => (start_w + dx).clamp(80.0, 600.0),
+            1 => (start_w - dx).clamp(60.0, 400.0),
+            _ => (start_w - dx).clamp(60.0, 400.0),
+        };
+        match col {
+            0 => self.col_app = w,
+            1 => self.col_pos = w,
+            _ => self.col_size = w,
+        }
+    }
+
+    pub fn end_col_drag(&mut self) {
+        self.col_drag = None;
     }
 
     /// 调整界面字号（90%–160%，步进 10%）。

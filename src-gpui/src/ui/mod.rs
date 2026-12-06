@@ -13,6 +13,7 @@ use std::time::Duration;
 
 use crate::app::{AppState, Flag, Page};
 use gpui_kit::component::input::Input;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -85,6 +86,16 @@ impl Render for AppState {
             }))
             .on_action(cx.listener(|this, _: &crate::app::SelectPrev, _, cx| {
                 this.move_selection(-1);
+                cx.notify();
+            }))
+            .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _, cx| {
+                if this.col_drag.is_some() {
+                    this.drag_col(f32::from(ev.position.x));
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, cx| {
+                this.end_col_drag();
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &crate::app::ActivateSelected, _, cx| {
@@ -293,6 +304,14 @@ fn caption_button(
         .text_color(ink)
         .hover(move |d| d.bg(hover_bg).text_color(hover_fg))
         .window_control_area(area)
+        .tooltip(move |window, cx| {
+            let text = match id {
+                "caption-min" => "最小化",
+                "caption-close" => "关闭",
+                _ => "最大化 / 还原",
+            };
+            Tooltip::new(text).build(window, cx)
+        })
         .child(Icon::new(glyph).size(px(14.)))
 }
 
@@ -311,6 +330,7 @@ fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl
         .text_color(p.fg)
         .cursor_pointer()
         .hover(move |d| d.bg(p.accent))
+        .tooltip(|window, cx| Tooltip::new("置顶 winsnap 窗口").build(window, cx))
         .on_click(state.click(cx, |this, _| {
             this.set_flag(Flag::GuiOnTop, !this.settings.gui_on_top);
         }))

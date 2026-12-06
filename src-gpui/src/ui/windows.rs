@@ -109,10 +109,10 @@ fn table(
         .border_color(p.border)
         .text_size(px(widgets::fs(widgets::FONT_SMALL)))
         .text_color(p.muted)
-        .child(header_cell(state, cx, p, "应用", 0, Some(200.), false))
-        .child(header_cell(state, cx, p, "标题", 1, None, false))
-        .child(header_cell(state, cx, p, "位置", 2, Some(100.), true))
-        .child(header_cell(state, cx, p, "尺寸", 3, Some(92.), true))
+        .child(header_cell(state, cx, p, "应用", 0, Some(state.col_app), Some(0), false))
+        .child(header_cell(state, cx, p, "标题", 1, None, Some(1), false))
+        .child(header_cell(state, cx, p, "位置", 2, Some(state.col_pos), None, true))
+        .child(header_cell(state, cx, p, "尺寸", 3, Some(state.col_size), Some(2), true))
         .child(div().w(px(80.)).flex_shrink_0().child("状态"));
 
     let mut list = div()
@@ -494,43 +494,78 @@ fn group_header(
         )
 }
 
-/// 可点击排序的表头单元格
+/// 可点击排序、右侧可拖动列宽的表头单元格
 fn header_cell(
     state: &AppState,
     cx: &mut Context<AppState>,
     p: &Palette,
     label: &'static str,
-    col: u8,
+    sort_col: u8,
     width: Option<f32>,
+    drag_col: Option<u8>,
     right: bool,
 ) -> impl IntoElement {
-    let active = state.sort.map(|(c, _)| c == col).unwrap_or(false);
-    let desc = state.sort.map(|(c, d)| c == col && d).unwrap_or(false);
-    let mut el = div()
-        .id(SharedString::from(format!("sort-{col}")))
+    let active = state.sort.map(|(c, _)| c == sort_col).unwrap_or(false);
+    let desc = state.sort.map(|(c, d)| c == sort_col && d).unwrap_or(false);
+    let hover_bg = p.hover;
+    let mut label_el = div()
+        .id(SharedString::from(format!("sort-{sort_col}")))
         .flex()
         .flex_row()
         .items_center()
         .gap_1()
+        .flex_1()
+        .min_w_0()
         .cursor_pointer()
         .text_color(if active { p.fg } else { p.muted })
         .hover(move |d| d.text_color(p.fg))
-        .on_click(state.click(cx, move |s, _| s.toggle_sort(col)))
+        .on_click(state.click(cx, move |s, _| s.toggle_sort(sort_col)))
         .child(label);
-    if let Some(w) = width {
-        el = el.w(px(w)).flex_shrink_0();
-    } else {
-        el = el.flex_1().min_w_0();
-    }
     if right {
-        el = el.justify_end();
+        label_el = label_el.justify_end();
     }
     if active {
-        el = el.child(Icon::new(if desc {
-            IconName::ChevronDown
-        } else {
-            IconName::ChevronUp
-        }).size(px(12.)));
+        label_el = label_el.child(
+            Icon::new(if desc {
+                IconName::ChevronDown
+            } else {
+                IconName::ChevronUp
+            })
+            .size(px(12.)),
+        );
     }
-    el
+
+    let mut cell = div()
+        .relative()
+        .flex()
+        .flex_row()
+        .items_center()
+        .h_full()
+        .child(label_el);
+    if let Some(w) = width {
+        cell = cell.w(px(w)).flex_shrink_0();
+    } else {
+        cell = cell.flex_1().min_w_0();
+    }
+    if let Some(col) = drag_col {
+        cell = cell.child(
+            div()
+                .id(SharedString::from(format!("col-drag-{col}")))
+                .absolute()
+                .right_0()
+                .top_0()
+                .h_full()
+                .w(px(6.))
+                .cursor_pointer()
+                .hover(move |d| d.bg(hover_bg))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this: &mut AppState, ev: &MouseDownEvent, _w, cx| {
+                        this.begin_col_drag(col, f32::from(ev.position.x));
+                        cx.notify();
+                    }),
+                ),
+        );
+    }
+    cell
 }
