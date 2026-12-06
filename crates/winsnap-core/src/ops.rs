@@ -84,10 +84,41 @@ pub fn require_window(pid: Option<u32>, title: Option<&str>) -> Result<WindowInf
         .ok_or_else(|| OpsError::new(format!("window not found (pid={pid:?} title={title:?})")))
 }
 
-fn place_window(window: &WindowInfo, rect: Rect) -> bool {
-    let hwnd = window.hwnd();
-    win32::move_window_to(hwnd, rect.x, rect.y)
-        && win32::set_window_pos(hwnd, rect.x, rect.y, rect.w, rect.h)
+/// 按句柄摆位（GUI 直接持有 HWND 时用这个，免去按 pid/标题二次查找）。
+pub fn snap_hwnd(hwnd: isize, align: &str, scale: f64, gap: i32) -> Result<(Rect, bool), OpsError> {
+    let h = as_hwnd(hwnd);
+    win::restore_if_minimized(h);
+    let work = Rect::from_tuple(win32::get_monitor_work_area(h));
+    let frame = FrameOffsets::from_tuple(win32::get_dwm_frame_offsets(h));
+    let rect = geometry::place(align, work, scale, gap, frame);
+    let ok = win32::move_window_to(h, rect.x, rect.y)
+        && win32::set_window_pos(h, rect.x, rect.y, rect.w, rect.h);
+    Ok((rect, ok))
+}
+
+/// 按句柄把窗口套进归一化区域。
+pub fn apply_zone_hwnd(hwnd: isize, zone: Zone) -> Result<(Rect, bool), OpsError> {
+    let h = as_hwnd(hwnd);
+    win::restore_if_minimized(h);
+    let work = Rect::from_tuple(win32::get_monitor_work_area(h));
+    let frame = FrameOffsets::from_tuple(win32::get_dwm_frame_offsets(h));
+    let rect = geometry::zone_rect(zone.x, zone.y, zone.w, zone.h, work, frame);
+    let ok = win32::move_window_to(h, rect.x, rect.y)
+        && win32::set_window_pos(h, rect.x, rect.y, rect.w, rect.h);
+    Ok((rect, ok))
+}
+
+/// 按句柄还原最小化窗口。
+pub fn restore_hwnd(hwnd: isize) {
+    win::restore_if_minimized(as_hwnd(hwnd));
+}
+
+/// 按句柄切换置顶，返回操作后的状态。
+pub fn toggle_topmost_hwnd(hwnd: isize) -> bool {
+    let h = as_hwnd(hwnd);
+    let target = !win32::is_topmost(h);
+    let _ = win32::set_topmost(h, target);
+    win32::is_topmost(h)
 }
 
 /// 按对齐方式摆放窗口。
@@ -99,19 +130,14 @@ pub fn snap(
     gap: i32,
 ) -> Result<Placed, OpsError> {
     let window = require_window(pid, title)?;
-    let hwnd = window.hwnd();
-    win::restore_if_minimized(hwnd);
-    let work = Rect::from_tuple(win32::get_monitor_work_area(hwnd));
-    let frame = FrameOffsets::from_tuple(win32::get_dwm_frame_offsets(hwnd));
-    let rect = geometry::place(align, work, scale, gap, frame);
-    let ok = place_window(&window, rect);
+    let (rect, ok) = snap_hwnd(window.hwnd, align, scale, gap)?;
     Ok(Placed { window, rect, ok })
 }
 
 /// 还原最小化窗口。
 pub fn restore(pid: Option<u32>, title: Option<&str>) -> Result<WindowInfo, OpsError> {
     let window = require_window(pid, title)?;
-    win::restore_if_minimized(window.hwnd());
+    restore_hwnd(window.hwnd);
     Ok(window)
 }
 
@@ -147,12 +173,7 @@ pub fn topmost(
 /// 把窗口套进一个归一化区域。
 pub fn apply_zone(pid: Option<u32>, title: Option<&str>, zone: Zone) -> Result<Placed, OpsError> {
     let window = require_window(pid, title)?;
-    let hwnd = window.hwnd();
-    win::restore_if_minimized(hwnd);
-    let work = Rect::from_tuple(win32::get_monitor_work_area(hwnd));
-    let frame = FrameOffsets::from_tuple(win32::get_dwm_frame_offsets(hwnd));
-    let rect = geometry::zone_rect(zone.x, zone.y, zone.w, zone.h, work, frame);
-    let ok = place_window(&window, rect);
+    let (rect, ok) = apply_zone_hwnd(window.hwnd, zone)?;
     Ok(Placed { window, rect, ok })
 }
 

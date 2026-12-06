@@ -114,3 +114,8 @@ pub fn restore_if_minimized(hwnd: HWND) {
         }
     }
 }
+
+/// 窗口是否最小化。
+pub fn is_minimized(hwnd: HWND) -> bool {
+    unsafe { IsIconic(hwnd).as_bool() }
+}
