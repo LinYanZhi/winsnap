@@ -12,7 +12,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, VK_LBUTTON, VK_MENU, VK_RBUTTON,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, GetMessageW, GetWindowRect, GetWindowThreadProcessId, MSG, MSLLHOOKSTRUCT,
+    CallNextHookEx, GetMessageW, GetWindowRect, MSG, MSLLHOOKSTRUCT,
     SetWindowsHookExW, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN,
     WM_RBUTTONUP,
 };
@@ -54,6 +54,22 @@ static DRAG: Mutex<Drag> = Mutex::new(Drag {
 static ENABLED: Mutex<bool> = Mutex::new(true);
 static RELEASED: AtomicBool = AtomicBool::new(false);
 
+/// 调试日志（仅当设置了 WINSNAP_DRAG_LOG=1）：写 %TEMP%\winsnap-drag.log
+fn log(msg: &str) {
+    if std::env::var_os("WINSNAP_DRAG_LOG").is_none() {
+        return;
+    }
+    let Some(dir) = std::env::var_os("TEMP") else {
+        return;
+    };
+    let mut p = std::path::PathBuf::from(dir);
+    p.push("winsnap-drag.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+        use std::io::Write;
+        let _ = writeln!(f, "{msg}");
+    }
+}
+
 /// 拖动/缩放开关（对应设置里的「屏幕吸附」）。
 pub fn set_enabled(on: bool) {
     *ENABLED.lock().unwrap() = on;
@@ -64,7 +80,9 @@ pub fn spawn() -> bool {
     let ok = std::thread::Builder::new()
         .name("winsnap-drag-hook".into())
         .spawn(|| unsafe {
-            if SetWindowsHookExW(WH_MOUSE_LL, Some(hook_proc), None, 0).is_err() {
+            let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(hook_proc), None, 0);
+            log(&format!("hook install ok={}", hook.is_ok()));
+            if hook.is_err() {
                 return;
             }
             let mut msg = MSG::default();
@@ -74,8 +92,13 @@ pub fn spawn() -> bool {
     std::thread::Builder::new()
         .name("winsnap-drag-poll".into())
         .spawn(|| {
+            let mut tick: u32 = 0;
             loop {
                 std::thread::sleep(std::time::Duration::from_millis(8));
+                tick = tick.wrapping_add(1);
+                if tick % 120 == 0 {
+                    log(&format!("poll heartbeat tick={tick}"));
+                }
                 poll_once();
             }
         })
@@ -88,11 +111,14 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         if code < 0 {
             return CallNextHookEx(None, code, wparam, lparam);
         }
+        log(&format!("hook wparam={} alt={}", wparam.0 as u32, alt_down()));
         let info = &*(lparam.0 as *const MSLLHOOKSTRUCT);
         let (x, y) = (info.pt.x, info.pt.y);
         match wparam.0 as u32 {
             WM_LBUTTONDOWN => {
-                if alt_down() && *ENABLED.lock().unwrap() && begin(x, y, 1) {
+                let started = alt_down() && *ENABLED.lock().unwrap() && begin(x, y, 1);
+                log(&format!("lbutton alt={} started={}", alt_down(), started));
+                if started {
                     return LRESULT(1);
                 }
             }
@@ -137,13 +163,7 @@ fn begin(x: i32, y: i32, mode: u8) -> bool {
     if hwnd.0.is_null() {
         return false;
     }
-    let mut pid = 0u32;
-    unsafe {
-        GetWindowThreadProcessId(hwnd, Some(&mut pid));
-    }
-    if pid == std::process::id() {
-        return false;
-    }
+
     let mut rect = Default::default();
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return false;
@@ -188,10 +208,9 @@ fn poll_once() {
         }
         return;
     }
-    let released = RELEASED.load(Ordering::Relaxed)
-        || !alt_down()
-        || (d.mode == 1 && !button_down(true))
-        || (d.mode == 2 && !button_down(false));
+    // 只用钩子的「按键松开」事件 + Alt 状态判断结束，不依赖 GetAsyncKeyState：
+    // 钩子吞掉左键后，注入/某些环境下的按键状态不可靠，会误判为已松开。
+    let released = RELEASED.load(Ordering::Relaxed) || !alt_down();
     if released {
         d.active = false;
         *DRAG.lock().unwrap() = d;
@@ -199,6 +218,12 @@ fn poll_once() {
     }
     let (mx, my) = win32::get_cursor_pos();
     let dx = mx - d.start_x;
+    log(&format!(
+        "poll active mode={} dx={} dy={}",
+        d.mode,
+        dx,
+        my - d.start_y
+    ));
     let dy = my - d.start_y;
     if dx.abs() < 2 && dy.abs() < 2 {
         return;
@@ -207,7 +232,8 @@ fn poll_once() {
     if d.mode == 1 {
         let (sw, sh) = win32::screen_size();
         let (nx, ny) = snap_pos(d.l + dx, d.t + dy, d.r - d.l, d.b - d.t, sw, sh);
-        win32::move_window_to(hwnd, nx, ny);
+        let ok = win32::move_window_to(hwnd, nx, ny);
+        log(&format!("move to {nx},{ny} ok={ok}"));
     } else {
         let (nl, nt, nr, nb) = resize_edges(d.ht, d.l, d.t, d.r, d.b, dx, dy);
         win32::set_window_pos(hwnd, nl, nt, nr - nl, nb - nt);
