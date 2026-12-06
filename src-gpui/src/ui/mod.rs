@@ -140,7 +140,7 @@ impl Render for AppState {
                             .child(body),
                     ),
             )
-            .child(status_bar(&p, count))
+            .child(status_bar(self, cx, &p, count))
             .when_some(menu, |d, pos| d.child(context_menu(self, cx, &p, pos)))
             .when(self.close_ask, |d| d.child(close_dialog(self, cx, &p)))
     }
@@ -462,13 +462,12 @@ fn tab_bar(
                     state.click(cx, |this, _| this.toggle_details()),
                     p,
                 ))
-                .child(interval_button(state, cx, p)),
         )
         .child(indicator)
 }
 
 
-fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
+fn status_bar(state: &AppState, cx: &mut Context<AppState>, p: &Palette, count: usize) -> impl IntoElement {
     div()
         .flex()
         .flex_row()
@@ -484,7 +483,15 @@ fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
             "winsnap v{} · winsnap-core · {count} 个窗口",
             env!("CARGO_PKG_VERSION")
         ))
-        .child("Alt+方向键 / Alt+数字 / Alt+滚轮：GUI 与托盘版任一生效")
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_3()
+                .child(status_rate_button(state, cx, p))
+                .child("Alt+方向键 / Alt+数字 / Alt+滚轮：GUI 与托盘版任一生效"),
+        )
 }
 
 /// 右键菜单：绝对定位在光标处；外层透明层负责点击任意处关闭。
@@ -838,21 +845,20 @@ fn bar_button(
         .child(Icon::new(icon).size(px(16.)))
 }
 
-/// 检测间隔：显示当前值，点击轮换 0.5s / 1s / 2s / 5s。
-fn interval_button(
+/// 状态栏右侧的检测间隔控件（Argus 的 status-rate：小号文字按钮，点击轮换）。
+fn status_rate_button(
     state: &AppState,
     cx: &mut Context<AppState>,
     p: &Palette,
 ) -> impl IntoElement {
     let label = crate::app::interval_label(state.settings.refresh_ms);
     div()
-        .id("bar-interval")
+        .id("status-rate")
         .flex()
         .items_center()
         .justify_center()
-        .h(px(32.))
-        .px(px(10.))
-        .flex_shrink_0()
+        .h(px(20.))
+        .px(px(8.))
         .rounded(px(4.))
         .border_1()
         .border_color(p.border)
@@ -864,9 +870,5 @@ fn interval_button(
         })
         .on_click(state.click(cx, |this, _| this.cycle_interval()))
         .cursor_pointer()
-        .child(
-            div()
-                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
-                .child(label),
-        )
+        .child(label)
 }
