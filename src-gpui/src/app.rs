@@ -29,7 +29,7 @@ use winsnap_core::layouts::{Layout, LayoutStore, Zone};
 use winsnap_core::paths;
 use winsnap_core::settings::Settings;
 use winsnap_core::shortcuts::Hotkey;
-use winsnap_core::{daemon, hotkey_win, ops, tray_icon, win32, windows};
+use winsnap_core::{hotkey_win, ops, tray_icon, win32, windows};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -252,17 +252,14 @@ impl AppState {
                 if let Some(win) = windows::own() {
                     tray_icon::spawn(win.hwnd);
                 }
-                // 全局热键：托盘版在跑就交给它（避免双响应）；只开 GUI 时由 GUI 自己装
-                if daemon::tray_running() {
-                    this.status = "热键由托盘版接管".to_string();
-                } else {
-                    winsnap_core::hotkeys::spawn(this.settings.shortcuts.clone());
-                    winsnap_core::drag::set_enabled(this.settings.snap_screen);
-                    winsnap_core::drag::set_window_snap(this.settings.snap_window);
-                    winsnap_core::drag::spawn();
-                    this.status = "Alt+拖拽 / 方向键 / 数字 / 滚轮 由 GUI 接管".to_string();
+                // GUI 必须自己能用：不依赖托盘版是否在跑
+                winsnap_core::hotkeys::spawn(this.settings.shortcuts.clone());
+                winsnap_core::drag::set_enabled(this.settings.snap_screen);
+                winsnap_core::drag::set_window_snap(this.settings.snap_window);
+                winsnap_core::drag::spawn();
+                this.status = "Alt+拖拽 / 方向键 / 数字 / 滚轮 由 GUI 接管".to_string();
                 }
-            });
+            );
         })
         .detach();
 
