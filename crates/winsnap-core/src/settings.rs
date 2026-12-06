@@ -1,0 +1,144 @@
+//! 用户设置：托盘开关与默认间距。
+//!
+//! 借鉴 Argus 的做法：文件里只存与默认值不同的项（`skip_serializing_if`），
+//! 缺键/损坏时一律回落到默认值——旧版本写下的文件在新版本里仍然可用。
+
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+/// 与工作区边缘的默认间距（像素）。
+pub const DEFAULT_GAP: i32 = 8;
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Alt+数字/方向键移动是否使用平滑动画
+    #[serde(skip_serializing_if = "is_false")]
+    pub animate: bool,
+    /// Alt+左键拖拽时是否贴屏幕边缘
+    #[serde(skip_serializing_if = "is_true")]
+    pub snap_screen: bool,
+    /// Alt+左键拖拽时是否贴其它窗口边缘
+    #[serde(skip_serializing_if = "is_false")]
+    pub snap_window: bool,
+    /// --cmd snap 的默认间距
+    #[serde(skip_serializing_if = "is_default_gap")]
+    pub gap: i32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self { animate: false, snap_screen: true, snap_window: false, gap: DEFAULT_GAP }
+    }
+}
+
+fn is_false(v: &bool) -> bool {
+    !*v
+}
+
+fn is_true(v: &bool) -> bool {
+    *v
+}
+
+fn is_default_gap(v: &i32) -> bool {
+    *v == DEFAULT_GAP
+}
+
+/// 设置文件位置：`%APPDATA%\winsnap\settings.json`。
+pub fn path() -> PathBuf {
+    let base = std::env::var_os("APPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
+    base.join("winsnap").join("settings.json")
+}
+
+impl Settings {
+    /// 读取设置；文件不存在、无法解析时返回默认值（不报错，也不中断托盘启动）。
+    pub fn load() -> Self {
+        Self::load_from(&path())
+    }
+
+    pub fn load_from(p: &Path) -> Self {
+        let Ok(text) = fs::read_to_string(p) else {
+            return Self::default();
+        };
+        serde_json::from_str(&text).unwrap_or_default()
+    }
+
+    pub fn save(&self) -> io::Result<()> {
+        self.save_to(&path())
+    }
+
+    pub fn save_to(&self, p: &Path) -> io::Result<()> {
+        if let Some(dir) = p.parent() {
+            fs::create_dir_all(dir)?;
+        }
+        let body = serde_json::to_string_pretty(self).map_err(io::Error::other)?;
+        // 先写临时文件再替换，避免中途崩溃留下半个文件
+        let tmp = p.with_extension("json.tmp");
+        fs::write(&tmp, body.as_bytes())?;
+        fs::rename(&tmp, p)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    fn tempdir(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "winsnap-test-{tag}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn defaults_when_missing_or_broken() {
+        let d = tempdir("settings-missing");
+        let p = d.join("settings.json");
+        assert_eq!(Settings::load_from(&p), Settings::default());
+
+        let mut f = fs::File::create(&p).unwrap();
+        f.write_all(b"{ this is not json").unwrap();
+        assert_eq!(Settings::load_from(&p), Settings::default());
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn only_non_default_fields_are_written() {
+        let d = tempdir("settings-diff");
+        let p = d.join("settings.json");
+        Settings::default().save_to(&p).unwrap();
+        let text = fs::read_to_string(&p).unwrap();
+        assert_eq!(text.trim(), "{}");
+
+        let custom = Settings { animate: true, snap_window: true, gap: 12, ..Default::default() };
+        custom.save_to(&p).unwrap();
+        let text = fs::read_to_string(&p).unwrap();
+        assert!(text.contains("\"animate\": true"));
+        assert!(text.contains("\"snap_window\": true"));
+        assert!(text.contains("\"gap\": 12"));
+        assert!(!text.contains("snap_screen"), "默认值不应写入: {text}");
+        assert_eq!(Settings::load_from(&p), custom);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn partial_file_uses_defaults_for_missing_keys() {
+        let d = tempdir("settings-partial");
+        let p = d.join("settings.json");
+        fs::write(&p, r#"{"gap": 20}"#).unwrap();
+        let s = Settings::load_from(&p);
+        assert_eq!(s.gap, 20);
+        assert!(s.snap_screen);
+        assert!(!s.animate);
+        let _ = fs::remove_dir_all(&d);
+    }
+}

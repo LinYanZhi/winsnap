@@ -153,6 +153,12 @@ fn main() {
         SetConsoleCtrlHandler(Some(console_ctrl_handler), BOOL(1))
     };
 
+    // 恢复上次保存的开关（settings.json 缺失/损坏时回落到默认值）
+    let saved = winsnap_core::settings::Settings::load();
+    anim::ANIMATE_ENABLED.store(saved.animate, Ordering::Relaxed);
+    snap::SNAP_SCREEN_ENABLED.store(saved.snap_screen, Ordering::Relaxed);
+    snap::SNAP_WINDOW_ENABLED.store(saved.snap_window, Ordering::Relaxed);
+
     run_interactive();
     // 恢复系统默认定时器分辨率（提前 return 的路径由进程退出时系统自动恢复）
     unsafe { let _ = timeEndPeriod(1); }

@@ -342,6 +342,7 @@ unsafe extern "system" fn tray_wnd_proc(
                     return LRESULT(0);
                 } else if id == ID_TRAY_ANIMATE as u32 {
                     let was_on = ANIMATE_ENABLED.swap(!ANIMATE_ENABLED.load(Ordering::Relaxed), Ordering::Relaxed);
+                    persist_settings(Some(!was_on), None, None);
                     if was_on {
                         println!("{}", c("动画移动：已关闭（贴边/缩放瞬移）", CLR_PAUSE));
                     } else {
@@ -350,6 +351,7 @@ unsafe extern "system" fn tray_wnd_proc(
                     return LRESULT(0);
                 } else if id == ID_TRAY_SNAP_SCREEN as u32 {
                     let was_on = SNAP_SCREEN_ENABLED.swap(!SNAP_SCREEN_ENABLED.load(Ordering::Relaxed), Ordering::Relaxed);
+                    persist_settings(None, Some(!was_on), None);
                     if was_on {
                         println!("{}", c("屏幕吸附：已关闭（Alt+左键拖拽不再贴屏幕边缘）", CLR_PAUSE));
                     } else {
@@ -358,6 +360,7 @@ unsafe extern "system" fn tray_wnd_proc(
                     return LRESULT(0);
                 } else if id == ID_TRAY_SNAP_WINDOW as u32 {
                     let was_on = SNAP_WINDOW_ENABLED.swap(!SNAP_WINDOW_ENABLED.load(Ordering::Relaxed), Ordering::Relaxed);
+                    persist_settings(None, None, Some(!was_on));
                     if was_on {
                         println!("{}", c("窗口吸附：已关闭（Alt+左键拖拽不再贴其它窗口边缘）", CLR_PAUSE));
                     } else {
@@ -811,5 +814,24 @@ fn build_topmost_submenu() -> Result<HMENU, windows::core::Error> {
             );
         }
         Ok(sub)
+    }
+}
+
+// ── 设置持久化 ──────────────────────────────────────
+
+/// 把托盘开关写回 `settings.json`（只存与默认值不同的项）。失败只打印，不影响交互。
+fn persist_settings(animate: Option<bool>, snap_screen: Option<bool>, snap_window: Option<bool>) {
+    let mut s = winsnap_core::settings::Settings::load();
+    if let Some(v) = animate {
+        s.animate = v;
+    }
+    if let Some(v) = snap_screen {
+        s.snap_screen = v;
+    }
+    if let Some(v) = snap_window {
+        s.snap_window = v;
+    }
+    if let Err(e) = s.save() {
+        println!("{}", c(&format!("设置保存失败：{e}"), CLR_FAIL));
     }
 }
