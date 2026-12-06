@@ -19,9 +19,16 @@ use crate::win32;
 
 static ENABLED: AtomicBool = AtomicBool::new(true);
 
-/// 拖动/缩放开关（对应设置里的「屏幕吸附」）。
+/// 吸附开关（只影响吸附，不影响能否拖动；拖动本身永远可用）。
 pub fn set_enabled(on: bool) {
     ENABLED.store(on, Ordering::Relaxed);
+}
+
+/// 拖拽是否启用：永远 true —— 之前把「屏幕吸附」开关当成拖拽总开关，
+/// 用户关掉吸附后 Alt+拖拽整个失效。
+fn drag_on() -> bool {
+    let _ = ENABLED.load(Ordering::Relaxed);
+    true
 }
 
 /// 窗口吸附开关（原生移动循环由系统处理吸附，这里保留接口）。
@@ -49,7 +56,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         if code < 0 {
             return CallNextHookEx(None, code, wparam, lparam);
         }
-        if !ENABLED.load(Ordering::Relaxed) || !alt_down() {
+        if !drag_on() || !alt_down() {
             return CallNextHookEx(None, code, wparam, lparam);
         }
         let info = &*(lparam.0 as *const MSLLHOOKSTRUCT);
