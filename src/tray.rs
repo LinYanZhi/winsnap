@@ -22,7 +22,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MF_GRAYED, MF_POPUP, MF_SEPARATOR, MF_STRING, MSG, PostMessageW, RegisterClassExW,
     RegisterWindowMessageW, SetForegroundWindow, SetWindowsHookExW, ShowWindow, SW_HIDE, SW_SHOW,
     TrackPopupMenu, TranslateMessage, TPM_RIGHTBUTTON, WM_APP, WM_COMMAND, WM_NULL, WH_MOUSE_LL,
-    WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WS_CAPTION, GetDesktopWindow,
+    WINDOW_EX_STYLE, WINDOW_STYLE, WNDCLASSEXW, WS_CAPTION, GetDesktopWindow, SetTimer,
+    WM_TIMER,
 };
 
 use crate::anim::ANIMATE_ENABLED;
@@ -43,6 +44,8 @@ pub static GRAY_ICON_CACHE: AtomicIsize = AtomicIsize::new(0);
 pub static CURRENT_MENU: AtomicIsize = AtomicIsize::new(0);  // 正在弹出的右键菜单句柄
 /// 上次自动重启托盘线程的时间（毫秒时间戳），防止看门狗在窗口未就绪期间重复重启
 static TRAY_RESPAWN_MS: AtomicU64 = AtomicU64::new(0);
+/// settings.json 的最后修改时间（毫秒），用于热加载
+static LAST_CFG_MTIME: AtomicU64 = AtomicU64::new(0);
 
 // ── 托盘消息/菜单 ID ──
 
@@ -56,6 +59,7 @@ const ID_TRAY_EXIT: u16 = 1001;
 const ID_TRAY_ANIMATE: u16 = 1004;
 const ID_TRAY_SNAP_SCREEN: u16 = 1005;
 const ID_TRAY_SNAP_WINDOW: u16 = 1006;
+const ID_TRAY_OPEN_GUI: u16 = 1007;
 const ID_TRAY_TOPMOST_UNCHECKALL: u16 = 1011; // 一键清空所有置顶
 const ID_TRAY_WIN_BASE: u32 = 10000; // 二级菜单项基址（窗口索引 + 10000）
 const MENU_MAX_ITEMS: usize = 30; // 二级菜单项数上限（避免菜单过长）
@@ -323,9 +327,26 @@ unsafe extern "system" fn tray_wnd_proc(
                     _ => DefWindowProcW(hwnd, msg, wparam, lparam),
                 }
             }
+            WM_TIMER => {
+                // 每 2 秒看一眼 settings.json：GUI 里改的热键/开关不用重启托盘版
+                let m = settings_mtime();
+                if m != 0 && m != LAST_CFG_MTIME.load(Ordering::Relaxed) {
+                    LAST_CFG_MTIME.store(m, Ordering::Relaxed);
+                    let s = winsnap_core::settings::Settings::load();
+                    crate::hotkey_cfg::configure(&s.shortcuts);
+                    ANIMATE_ENABLED.store(s.animate, Ordering::Relaxed);
+                    crate::snap::SNAP_SCREEN_ENABLED.store(s.snap_screen, Ordering::Relaxed);
+                    crate::snap::SNAP_WINDOW_ENABLED.store(s.snap_window, Ordering::Relaxed);
+                    update_tray_icon();
+                }
+                LRESULT(0)
+            }
             WM_COMMAND => {
                 let id = wparam.0 as u32 & 0xFFFF;
-                if id == ID_TRAY_CENTER as u32 {
+                if id == ID_TRAY_OPEN_GUI as u32 {
+                    thread::spawn(open_gui);
+                    return LRESULT(0);
+                } else if id == ID_TRAY_CENTER as u32 {
                     // 居中要对所有带标题栏窗口做 SetWindowPos，放到后台线程避免阻塞托盘消息泵
                     thread::spawn(center_all_windows);
                     return LRESULT(0);
@@ -672,9 +693,12 @@ fn update_tray_icon() {
 
         // 更新图标 + 提示文字
         let tip = if paused {
-            format!("winsnap v{} - 监听已禁用（输入 ` 恢复）\0", env!("CARGO_PKG_VERSION"))
+            format!("winsnap v{} · 已暂停（` 恢复）\0", env!("CARGO_PKG_VERSION"))
         } else {
-            format!("winsnap v{} - 窗口管理工具（输入 ` 禁用）\0", env!("CARGO_PKG_VERSION"))
+            format!(
+                "winsnap v{} · Alt+拖拽 / Alt+方向键 / Alt+滚轮\0",
+                env!("CARGO_PKG_VERSION")
+            )
         };
         let mut nid = NOTIFYICONDATAW {
             cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
@@ -688,6 +712,45 @@ fn update_tray_icon() {
             nid.szTip[i] = c;
         }
         let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+    }
+}
+
+/// settings.json 的修改时间（毫秒）；读不到返回 0。
+fn settings_mtime() -> u64 {
+    std::fs::metadata(winsnap_core::settings::path())
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// 找到同目录的 winsnap-gui*.exe 并启动（托盘菜单「打开 winsnap 界面」）。
+fn open_gui() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(dir) = exe.parent() else {
+        return;
+    };
+    let mut target = None;
+    if let Ok(rd) = std::fs::read_dir(dir) {
+        for entry in rd.flatten() {
+            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
+            if name.starts_with("winsnap-gui") && name.ends_with(".exe") {
+                target = Some(entry.path());
+                break;
+            }
+        }
+    }
+    if let Some(path) = target {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        let _ = std::process::Command::new(path)
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn();
+    } else {
+        println!("没找到 winsnap-gui.exe（应与托盘版放在同一目录）");
     }
 }
 
@@ -718,7 +781,10 @@ fn add_tray_icon() -> bool {
             ..NOTIFYICONDATAW::default()
         };
         // 设置提示文字
-        let tip = format!("winsnap v{} - 窗口管理工具\0", env!("CARGO_PKG_VERSION"));
+        let tip = format!(
+            "winsnap v{} · Alt+拖拽 / Alt+方向键 / Alt+滚轮\0",
+            env!("CARGO_PKG_VERSION")
+        );
         for (i, c) in tip.encode_utf16().enumerate().take(127) {
             nid.szTip[i] = c;
         }
@@ -726,6 +792,9 @@ fn add_tray_icon() -> bool {
         if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
             return false;
         }
+        // 2 秒一次热加载：GUI 里改的热键/开关不用重启托盘版
+        LAST_CFG_MTIME.store(settings_mtime(), Ordering::Relaxed);
+        let _ = SetTimer(hwnd, 1, 2000, None);
         // 按当前监听状态刷新图标（禁用时变灰）和提示
         update_tray_icon();
         true
