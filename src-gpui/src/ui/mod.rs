@@ -48,6 +48,7 @@ impl Render for AppState {
             .flex_col()
             .size_full()
             .relative()
+            .bg(p.bg)
             .text_color(p.fg)
             .on_action(cx.listener(|this, _: &crate::app::NextTab, _, cx| {
                 this.next_tab(1);

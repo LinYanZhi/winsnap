@@ -82,10 +82,10 @@ impl Palette {
         if dark {
             let primary: Hsla = rgb(0x4cc2ff).into();
             Self {
-                bg: rgb(0x232323).into(),
-                panel: Hsla { a: 0.05, ..rgb(0xffffff).into() },
-                panel_alt: Hsla { a: 0.075, ..rgb(0xffffff).into() },
-                control: Hsla { a: 0.075, ..rgb(0xffffff).into() },
+                bg: rgb(0x282828).into(),
+                panel: Hsla { a: 0.045, ..rgb(0xffffff).into() },
+                panel_alt: Hsla { a: 0.07, ..rgb(0xffffff).into() },
+                control: Hsla { a: 0.07, ..rgb(0xffffff).into() },
                 hover: Hsla { a: 0.06, ..rgb(0xffffff).into() },
                 press: Hsla { a: 0.04, ..rgb(0xffffff).into() },
                 border: Hsla { a: 0.09, ..rgb(0xffffff).into() },
