@@ -44,7 +44,6 @@ impl Render for AppState {
             .flex()
             .flex_col()
             .size_full()
-            .bg(p.bg)
             .text_color(p.fg)
             .child(title_row(self, cx, &p, maximized))
             .child(tab_bar(self, cx, &p, count, pinned, minimized))

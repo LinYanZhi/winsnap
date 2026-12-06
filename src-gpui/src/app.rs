@@ -13,7 +13,7 @@ use winsnap_core::layouts::{Layout, LayoutStore, Zone};
 use winsnap_core::paths;
 use winsnap_core::settings::Settings;
 use winsnap_core::shortcuts::Hotkey;
-use winsnap_core::{hotkey_win, ops, win32, windows};
+use winsnap_core::{hotkey_win, ops, tray_icon, win32, windows};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -99,6 +99,7 @@ pub struct AppState {
     pub layouts: Vec<Layout>,
     pub layout_sel: usize,
     pub status: String,
+    tray_noted: bool,
 }
 
 impl AppState {
@@ -132,6 +133,7 @@ impl AppState {
             layouts: LayoutStore::load().effective(),
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
+            tray_noted: false,
         };
         state.reload_windows();
 
@@ -162,6 +164,17 @@ impl AppState {
             })
             .detach();
         }
+
+        // 系统托盘图标（等窗口创建出来再挂）
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(1000)).await;
+            let _ = this.update(cx, |_this, _cx| {
+                if let Some(win) = windows::own() {
+                    tray_icon::spawn(win.hwnd);
+                }
+            });
+        })
+        .detach();
 
         // 注册「显示 / 隐藏窗口」全局热键（等窗口创建出来再注册）
         cx.spawn(async move |this, cx| {
@@ -229,6 +242,10 @@ impl AppState {
             }
         }
         self.rows = rows;
+        if !self.tray_noted && tray_icon::READY.load(std::sync::atomic::Ordering::Relaxed) {
+            self.tray_noted = true;
+            self.status = "托盘图标已添加（左键显示/隐藏，右键菜单）".to_string();
+        }
     }
 
     pub fn selected_row(&self) -> Option<&WindowRow> {

@@ -51,13 +51,13 @@ impl Palette {
         let _ = cx.theme(); // 组件（Switch/Input）仍用主题；我们的令牌单独定义
         Self {
             bg: rgb(0x202020).into(),
-            panel: rgb(0x282828).into(),
-            panel_alt: rgb(0x353535).into(),
-            control: rgb(0x2d2d2d).into(),
-            hover: rgb(0x2a2a2a).into(),
-            press: rgb(0x272727).into(),
-            border: rgb(0x303030).into(),
-            border_strong: rgb(0x3b3b3b).into(),
+            panel: Hsla { a: 0.035, ..rgb(0xffffff).into() },  // 白 3.5%（叠在 Mica 上）
+            panel_alt: Hsla { a: 0.06, ..rgb(0xffffff).into() },
+            control: Hsla { a: 0.06, ..rgb(0xffffff).into() },
+            hover: Hsla { a: 0.045, ..rgb(0xffffff).into() },
+            press: Hsla { a: 0.03, ..rgb(0xffffff).into() },
+            border: Hsla { a: 0.07, ..rgb(0xffffff).into() },
+            border_strong: Hsla { a: 0.12, ..rgb(0xffffff).into() },
             fg: rgb(0xf1f2f6).into(),
             muted: rgb(0xa9adbb).into(),
             faint: rgb(0x6f7384).into(),
