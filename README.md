@@ -226,7 +226,11 @@ src/                      托盘版 winsnap.exe
 cargo build --release
 ```
 
-产物：`target/release/winsnap.exe`（约 400KB，单文件，无依赖）
+产物：`target/release/winsnap.exe`（约 650KB，单文件，无依赖）
+
+对外分发用带版本号与形态的文件名：`winsnap-v<版本>-tray.exe`（托盘版）；GUI 版为
+`winsnap-gui-v<版本>.exe`。文件属性 → 详细信息里的版本号、描述与备注由 `build.rs` 从
+`Cargo.toml` 生成，不手改。
 
 ### 测试
 ```bash

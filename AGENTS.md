@@ -40,7 +40,10 @@ GUI 版 `winsnap-gui.exe`（GPUI）。两者共用 `crates/winsnap-core`，GUI �
 - 构建：`cargo build` / `cargo build --release`；测试：`cargo test -p winsnap-core`。
 - 手工冒烟 `--cmd`：`screen` → `list` → `layout apply`。程序是 Windows GUI 子系统，
   从脚本调用要用重定向拿 stdout（PowerShell：`Start-Process -RedirectStandardOutput`）。
-- 发布前同步版本号：根 `Cargo.toml` 与 `crates/winsnap-core/Cargo.toml`。
+- 发布前同步版本号：根 `Cargo.toml` 与 `crates/winsnap-core/Cargo.toml`；文件属性里的版本资源
+  由 `build.rs` 从 `CARGO_PKG_VERSION` 生成，不要手改 `.rc` 或窗口版本号。
+- 对外产物命名：`winsnap-v<版本>-tray.exe`（托盘版）、`winsnap-gui-v<版本>.exe`（GUI 版），
+  文件名要能一眼看出形态，避免和系统里已安装的版本混淆。
 
 ## 提交
 

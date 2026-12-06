@@ -518,7 +518,7 @@ dependencies = [
 
 [[package]]
 name = "winsnap"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "color",
  "rdev",
@@ -530,7 +530,7 @@ dependencies = [
 
 [[package]]
 name = "winsnap-core"
-version = "0.1.3"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
