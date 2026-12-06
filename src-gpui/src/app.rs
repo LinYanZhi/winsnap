@@ -468,11 +468,6 @@ impl AppState {
         }
     }
 
-    /// 切换左侧导航显示。
-    pub fn toggle_sidebar(&mut self) {
-        self.settings.show_sidebar = !self.settings.show_sidebar;
-        self.save_settings();
-    }
 
     /// 切换「当前窗口」详情面板。
     pub fn toggle_details(&mut self) {

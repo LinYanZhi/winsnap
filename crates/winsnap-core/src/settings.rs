@@ -50,9 +50,7 @@ pub struct Settings {
     /// 检测间隔（毫秒，500/1000/2000/5000）
     #[serde(skip_serializing_if = "is_interval_default")]
     pub refresh_ms: u64,
-    /// 显示设置左侧导航
-    #[serde(skip_serializing_if = "is_true")]
-    pub show_sidebar: bool,
+
     /// 显示「当前窗口」详情面板
     #[serde(skip_serializing_if = "is_true")]
     pub show_details: bool,
@@ -154,7 +152,6 @@ impl Default for Settings {
             theme: "system".to_string(),
             font_scale_percent: 100,
             refresh_ms: 1000,
-            show_sidebar: true,
             show_details: true,
             hide_system: false,
             tab_indicator_percent: 75,

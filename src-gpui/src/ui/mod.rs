@@ -453,14 +453,7 @@ fn tab_bar(
                 .pr_2()
                 .child(view_toggle(state, cx, p))
                 .child(hide_system_toggle(state, cx, p))
-                .child(bar_button(
-                    "bar-sidebar",
-                    AssetIcon::PanelLeft,
-                    !state.settings.show_sidebar,
-                    "显示/隐藏左侧导航",
-                    state.click(cx, |this, _| this.toggle_sidebar()),
-                    p,
-                ))
+
                 .child(bar_button(
                     "bar-details",
                     AssetIcon::PanelRight,
