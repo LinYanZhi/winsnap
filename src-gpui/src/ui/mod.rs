@@ -779,6 +779,7 @@ fn hide_system_toggle(
     p: &Palette,
 ) -> impl IntoElement {
     let on = state.settings.hide_system;
+    // Argus visibility_controls：图标固定 EyeOff；开启时强调色 14% 底 + 50% 边，图标用强调色
     div()
         .id("hide-system")
         .flex()
@@ -789,12 +790,27 @@ fn hide_system_toggle(
         .flex_shrink_0()
         .rounded(px(4.))
         .border_1()
-        .border_color(p.border)
-        .when(on, |d| d.bg(p.control_checked))
-        .when(!on, |d| d.bg(p.control))
-        .text_color(if on { p.fg } else { p.muted })
-        .hover(move |d| d.bg(if on { p.control_checked } else { p.hover }).text_color(p.fg))
-        .tooltip(|window, cx| Tooltip::new("隐藏系统窗口").build(window, cx))
+        .when(on, |d| {
+            d.bg(Hsla { a: 0.14, ..p.primary })
+                .border_color(Hsla { a: 0.5, ..p.primary })
+        })
+        .when(!on, |d| d.bg(p.control).border_color(p.border))
+        .text_color(if on { p.primary } else { p.muted })
+        .hover(move |d| {
+            if on {
+                d.bg(Hsla { a: 0.18, ..p.primary })
+            } else {
+                d.bg(p.control_hover).text_color(p.fg)
+            }
+        })
+        .tooltip(move |window, cx| {
+            Tooltip::new(if on {
+                "显示系统窗口"
+            } else {
+                "隐藏系统窗口"
+            })
+            .build(window, cx)
+        })
         .on_click(state.click(cx, |this, _| this.toggle_hide_system()))
         .cursor_pointer()
         .child(Icon::new(AssetIcon::EyeOff).size(px(16.)))
