@@ -37,6 +37,16 @@ impl Page {
             _ => None,
         }
     }
+
+    /// 标签页图标
+    pub fn icon(self) -> gpui_kit::component::IconName {
+        use gpui_kit::component::IconName;
+        match self {
+            Page::Windows => IconName::LayoutDashboard,
+            Page::Layouts => IconName::GalleryVerticalEnd,
+            Page::Settings => IconName::Settings,
+        }
+    }
 }
 
 #[derive(Clone)]

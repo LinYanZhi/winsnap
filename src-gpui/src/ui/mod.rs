@@ -1,6 +1,6 @@
-//! 主界面：标题栏 + 左侧导航 + 内容区。
-
-use gpui_kit::prelude::*;
+//! 主界面：标题栏（品牌 + 概览）、顶部标签页、内容区、状态栏。
+//!
+//! 版式参考 Argus：顶栏 + 横向标签 + 内容 + 状态栏，标签选中用主色下划线。
 
 pub mod layouts;
 pub mod settings;
@@ -8,7 +8,8 @@ pub mod widgets;
 pub mod windows;
 
 use crate::app::{AppState, Page};
-use gpui_kit::component::TitleBar;
+use gpui_kit::component::{Icon, TitleBar};
+use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use widgets::Palette;
@@ -18,6 +19,8 @@ impl Render for AppState {
         let p = Palette::of(cx);
         let page = self.page;
         let count = self.rows.len();
+        let pinned = self.rows.iter().filter(|r| r.topmost).count();
+        let minimized = self.rows.iter().filter(|r| r.minimized).count();
 
         let body = match page {
             Page::Windows => windows::render(self, cx, &p).into_any_element(),
@@ -32,134 +35,154 @@ impl Render for AppState {
             .bg(p.bg)
             .text_color(p.fg)
             .child(
-                TitleBar::new().child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .w_full()
-                        .px_3()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .text_sm()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .child("winsnap"),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(p.muted)
-                                        .child(format!("v{}", env!("CARGO_PKG_VERSION"))),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .items_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(p.muted)
-                                        .child(format!("{count} 个窗口")),
-                                ),
-                        ),
-                ),
+                TitleBar::new().child(title_bar(self, &p, count, pinned, minimized)),
             )
+            .child(tab_bar(self, cx, &p))
             .child(
                 div()
                     .flex()
-                    .flex_row()
+                    .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .child(sidebar(self, cx, &p))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .flex_1()
-                            .min_w_0()
-                            .h_full()
-                            .p_5()
-                            .gap_4()
-                            .child(body),
-                    ),
+                    .px_4()
+                    .py_3()
+                    .child(body),
             )
+            .child(status_bar(&p, count))
     }
 }
 
-fn sidebar(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
-    let mut nav = div().flex().flex_col().gap_1().px_2();
-    for page in Page::ALL {
-        let active = state.page == page;
-        nav = nav.child(
+fn title_bar(state: &AppState, p: &Palette, count: usize, pinned: usize, minimized: usize) -> impl IntoElement {
+    let _ = state;
+    div()
+        .flex()
+        .flex_row()
+        .w_full()
+        .px_3()
+        .h(px(36.))
+        .items_center()
+        .gap_3()
+        .child(
             div()
-                .id(SharedString::from(format!("nav-{}", page.label())))
+                .w(px(20.))
+                .h(px(20.))
+                .rounded(px(6.))
+                .bg(p.primary)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(white())
+                .text_size(px(11.))
+                .font_weight(FontWeight::BOLD)
+                .child("W"),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_baseline()
+                .gap_2()
+                .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("winsnap"))
+                .child(
+                    div()
+                        .text_size(px(10.))
+                        .text_color(p.muted)
+                        .child("Window Manager"),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_1()
+                .flex_row()
+                .items_center()
+                .justify_center()
+                .gap_4()
+                .child(overview("可见", count, p.muted, p))
+                .child(overview("置顶", pinned, p.warning, p))
+                .child(overview("最小化", minimized, p.success, p)),
+        )
+        // 右侧留给系统窗口按钮
+        .child(div().w(px(140.)).flex_shrink_0())
+}
+
+fn overview(label: &str, value: usize, color: Hsla, p: &Palette) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .child(widgets::dot(color))
+        .child(
+            div()
+                .text_size(px(11.))
+                .text_color(p.muted)
+                .child(format!("{label} {value}")),
+        )
+}
+
+fn tab_bar(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    let current = state.page;
+    let mut bar = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .px_4()
+        .h(px(40.))
+        .gap_1()
+        .border_b_1()
+        .border_color(p.border);
+
+    for page in Page::ALL {
+        let active = current == page;
+        bar = bar.child(
+            div()
+                .id(SharedString::from(format!("tab-{}", page.label())))
                 .flex()
                 .flex_row()
                 .items_center()
-                .justify_between()
+                .gap_2()
                 .px_3()
-                .py_2()
-                .rounded(px(8.))
+                .h_full()
                 .cursor_pointer()
-                .when(active, |d| d.bg(p.selection))
-                .hover(|d| d.bg(p.accent))
+                .border_b_2()
+                .border_color(if active { p.primary } else { p.transparent })
+                .text_color(if active { p.fg } else { p.muted })
+                .hover(|d| d.text_color(p.fg))
                 .on_click(state.click(cx, move |this, _| this.page = page))
-                .child(div().text_sm().child(page.label()))
+                .child(Icon::new(page.icon()).size(px(14.)))
                 .child(
                     div()
-                        .text_xs()
-                        .text_color(p.muted)
-                        .child(if active { "•" } else { "" }),
+                        .text_sm()
+                        .when(active, |d| d.font_weight(FontWeight::SEMIBOLD))
+                        .child(page.label()),
                 ),
         );
     }
 
+    bar.child(div().flex_1()).child(
+        div()
+            .text_size(px(11.))
+            .text_color(p.muted)
+            .child("每秒刷新"),
+    )
+}
+
+fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
     div()
         .flex()
-        .flex_col()
+        .flex_row()
+        .items_center()
         .justify_between()
-        .w(px(196.))
-        .h_full()
-        .flex_shrink_0()
-        .py_3()
-        .bg(p.sidebar)
-        .border_r_1()
+        .px_4()
+        .h(px(26.))
+        .border_t_1()
         .border_color(p.border)
-        .child(nav)
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .px_3()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(p.muted)
-                        .child("与托盘版共用 core 与配置"),
-                )
-                .child(
-                    div()
-                        .id("reload-config")
-                        .px_3()
-                        .py_2()
-                        .rounded(px(8.))
-                        .border_1()
-                        .border_color(p.border)
-                        .cursor_pointer()
-                        .hover(|d| d.bg(p.accent))
-                        .on_click(state.click(cx, |this, _| this.refresh_config()))
-                        .child(div().text_xs().child("重新读取设置/布局")),
-                ),
-        )
+        .text_size(px(11.))
+        .text_color(p.muted)
+        .child(format!(
+            "winsnap v{} · winsnap-core · {count} 个窗口",
+            env!("CARGO_PKG_VERSION")
+        ))
+        .child("Alt+鼠标 / Alt+方向键 由托盘版提供 · GUI 不占用热键")
 }

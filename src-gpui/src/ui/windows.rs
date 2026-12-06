@@ -1,144 +1,131 @@
-//! 窗口页：实时列表 + 选中 + 摆位动作。
-
-use gpui_kit::prelude::*;
+//! 窗口页：指标卡 + 窗口表格 + 右侧详情/动作面板。
 
 use super::widgets::{self, Palette};
 use crate::app::{AppState, WindowRow};
-use gpui_kit::component::button::Button;
+use gpui_kit::component::{Icon, IconName};
+use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
-    let count = state.rows.len();
     let rows = state.rows.clone();
     let selected = state.selected;
     let status = state.status.clone();
-    let selected_label = state
-        .selected_row()
-        .map(|r| format!("{} — {}", r.app, r.title))
-        .unwrap_or_else(|| "未选中窗口".to_string());
-
-    let header = div()
-        .flex()
-        .flex_row()
-        .items_end()
-        .justify_between()
-        .child(widgets::title(
-            "窗口",
-            &format!("{count} 个可见窗口 · 每秒自动刷新"),
-            p,
-        ))
-        .child(
-            div()
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap_2()
-                .child(
-                    Button::new("btn-restore")
-                        .compact()
-                        .label("还原")
-                        .on_click(state.click(cx, |s, _| s.restore())),
-                )
-                .child(
-                    Button::new("btn-topmost")
-                        .compact()
-                        .label("置顶")
-                        .on_click(state.click(cx, |s, _| s.toggle_topmost())),
-                )
-                .child(
-                    Button::new("btn-reload")
-                        .compact()
-                        .label("重读设置")
-                        .on_click(state.click(cx, |s, _| s.refresh_config())),
-                ),
-        );
-
-    let head = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_3()
-        .px_3()
-        .py_2()
-        .text_xs()
-        .text_color(p.muted)
-        .border_b_1()
-        .border_color(p.border)
-        .child(widgets::cell_w("应用", 150., p))
-        .child(div().flex_1().min_w_0().child("标题"))
-        .child(widgets::cell_w("位置", 140., p))
-        .child(widgets::cell_w("尺寸", 110., p))
-        .child(widgets::cell_w("状态", 70., p));
-
-    let mut list = div()
-        .id("window-rows")
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_h_0()
-        .overflow_y_scroll();
-    for row in &rows {
-        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
-    }
-
-    let actions = div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_2()
-        .flex_wrap()
-        .child(action("左半", "left", state, cx))
-        .child(action("右半", "right", state, cx))
-        .child(action("左 1/4", "left-edge", state, cx))
-        .child(action("右 1/4", "right-edge", state, cx))
-        .child(action("整屏", "full", state, cx))
-        .child(action("居中 70%", "center", state, cx))
-        .child(action("等比 80%", "proportional", state, cx));
+    let selected_row = state.selected_row().cloned();
+    let total = rows.len();
+    let pinned = rows.iter().filter(|r| r.topmost).count();
+    let minimized = rows.iter().filter(|r| r.minimized).count();
 
     div()
         .flex()
         .flex_col()
         .size_full()
         .gap_3()
-        .child(header)
         .child(
             div()
                 .flex()
-                .flex_col()
+                .flex_row()
+                .gap_3()
+                .child(stat(p, p.primary, "可见窗口", total.to_string(), "每秒自动刷新"))
+                .child(stat(p, p.warning, "已置顶", pinned.to_string(), "Alt+T 切换"))
+                .child(stat(p, p.success, "最小化", minimized.to_string(), "可一键还原"))
+                .child(stat(
+                    p,
+                    p.muted,
+                    "已选中",
+                    if selected_row.is_some() { "1" } else { "0" }.to_string(),
+                    "用于摆位",
+                )),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .gap_3()
                 .flex_1()
                 .min_h_0()
-                .rounded(px(10.))
-                .border_1()
-                .border_color(p.border)
-                .child(head)
-                .child(list),
+                .child(table(state, cx, p, &rows, selected))
+                .child(detail(state, cx, p, selected_row)),
         )
+        .child(div().text_size(px(11.)).text_color(p.muted).child(status))
+}
+
+fn stat(p: &Palette, color: Hsla, label: &str, value: String, caption: &str) -> impl IntoElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .flex_1()
+        .p_3()
+        .rounded(px(10.))
+        .bg(p.panel)
+        .border_1()
+        .border_color(p.border)
         .child(
             div()
                 .flex()
-                .flex_col()
+                .flex_row()
+                .items_center()
                 .gap_2()
-                .child(div().text_xs().text_color(p.muted).child(selected_label))
-                .child(actions),
+                .child(widgets::dot(color))
+                .child(div().text_size(px(11.)).text_color(p.muted).child(label.to_string())),
         )
         .child(
             div()
-                .text_xs()
-                .text_color(p.muted)
-                .child(format!("{status}  ·  {count} 个窗口")),
+                .text_xl()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(value),
         )
+        .child(div().text_size(px(10.)).text_color(p.muted).child(caption.to_string()))
 }
 
-fn action(
-    label: &'static str,
-    align: &'static str,
+fn table(
     state: &AppState,
     cx: &mut Context<AppState>,
+    p: &Palette,
+    rows: &[WindowRow],
+    selected: Option<isize>,
 ) -> impl IntoElement {
-    Button::new(SharedString::from(format!("align-{align}")))
-        .compact()
-        .label(label)
-        .on_click(state.click(cx, move |s, _| s.apply_align(align)))
+    let header = div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_3()
+        .px_3()
+        .h(px(30.))
+        .flex_shrink_0()
+        .border_b_1()
+        .border_color(p.border)
+        .text_size(px(10.))
+        .text_color(p.muted)
+        .child(div().w(px(200.)).flex_shrink_0().child("应用"))
+        .child(div().flex_1().min_w_0().child("标题"))
+        .child(div().w(px(100.)).flex_shrink_0().flex().justify_end().child("位置"))
+        .child(div().w(px(92.)).flex_shrink_0().flex().justify_end().child("尺寸"))
+        .child(div().w(px(80.)).flex_shrink_0().child("状态"));
+
+    let mut list = div()
+        .id("win-rows")
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll();
+    for row in rows {
+        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
+    }
+
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_w_0()
+        .overflow_hidden()
+        .rounded(px(12.))
+        .bg(p.panel)
+        .border_1()
+        .border_color(p.border)
+        .child(header)
+        .child(list)
 }
 
 fn row_el(
@@ -156,26 +143,41 @@ fn row_el(
         .items_center()
         .gap_3()
         .px_3()
-        .h(px(38.))
+        .h(px(40.))
         .flex_shrink_0()
         .border_b_1()
-        .border_color(p.border)
+        .border_color(Hsla { a: 0.5, ..p.border })
         .cursor_pointer()
-        .when(is_selected, |d| d.bg(p.selection))
+        .when(is_selected, |d| d.bg(p.accent_soft))
         .hover(|d| d.bg(p.accent))
         .on_click(state.click(cx, move |s, _| s.select(hwnd)))
         .child(
             div()
-                .w(px(150.))
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .w(px(200.))
                 .flex_shrink_0()
-                .overflow_hidden()
-                .whitespace_nowrap()
-                .child(div().text_sm().child(row.app.clone()))
+                .child(widgets::app_badge(&row.app, 22.))
                 .child(
                     div()
-                        .text_xs()
-                        .text_color(p.muted)
-                        .child(format!("pid {}", row.pid)),
+                        .flex()
+                        .flex_col()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .child(row.app.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .text_color(p.muted)
+                                .child(format!("PID {}", row.pid)),
+                        ),
                 ),
         )
         .child(
@@ -184,29 +186,219 @@ fn row_el(
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .text_sm()
+                .text_size(px(12.))
                 .child(row.title.clone()),
         )
-        .child(widgets::cell_w(format!("{}, {}", row.x, row.y), 140., p))
-        .child(widgets::cell_w(format!("{}×{}", row.w, row.h), 110., p))
         .child(
             div()
-                .w(px(70.))
+                .w(px(100.))
                 .flex_shrink_0()
                 .flex()
+                .justify_end()
+                .font_family("Consolas")
+                .text_size(px(11.))
+                .text_color(p.muted)
+                .child(format!("{}, {}", row.x, row.y)),
+        )
+        .child(
+            div()
+                .w(px(92.))
+                .flex_shrink_0()
+                .flex()
+                .justify_end()
+                .font_family("Consolas")
+                .text_size(px(11.))
+                .text_color(p.muted)
+                .child(format!("{}×{}", row.w, row.h)),
+        )
+        .child(
+            div()
+                .w(px(80.))
+                .flex_shrink_0()
+                .flex()
+                .flex_row()
                 .gap_1()
-                .text_xs()
-                .when(row.topmost, |d| d.child(tag("置顶", p.primary)))
-                .when(row.minimized, |d| d.child(tag("最小化", p.muted))),
+                .when(row.topmost, |d| {
+                    d.child(widgets::chip("置顶", p.warning, p))
+                })
+                .when(row.minimized, |d| {
+                    d.child(widgets::chip("最小化", p.muted, p))
+                }),
         )
 }
 
-fn tag(label: &str, color: Hsla) -> impl IntoElement {
+fn detail(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    row: Option<WindowRow>,
+) -> impl IntoElement {
+    let inner: AnyElement = match row {
+        Some(row) => detail_body(state, cx, p, row).into_any_element(),
+        None => div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .py_4()
+            .child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(p.muted)
+                    .child("在左侧点选一个窗口"),
+            )
+            .child(
+                div()
+                    .text_size(px(10.))
+                    .text_color(p.muted)
+                    .child("选中后可以置顶、还原、居中、整屏或贴左右半屏"),
+            )
+            .into_any_element(),
+    };
+
     div()
-        .px_1()
-        .rounded(px(4.))
+        .flex()
+        .flex_col()
+        .gap_3()
+        .w(px(300.))
+        .flex_shrink_0()
+        .p_3()
+        .rounded(px(12.))
+        .bg(p.panel)
         .border_1()
-        .border_color(color)
-        .text_color(color)
-        .child(label.to_string())
+        .border_color(p.border)
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .child(Icon::new(IconName::PanelRight).size(px(13.)).text_color(p.muted))
+                        .child(div().text_size(px(11.)).text_color(p.muted).child("当前窗口")),
+                ),
+        )
+        .child(inner)
+}
+
+fn detail_body(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    row: WindowRow,
+) -> impl IntoElement {
+    let status = if row.topmost {
+        "置顶"
+    } else if row.minimized {
+        "最小化"
+    } else {
+        "普通"
+    };
+    div()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_3()
+                .child(widgets::app_badge(&row.app, 40.))
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .min_w_0()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .child(row.app.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .text_color(p.muted)
+                                .child(format!("PID {}", row.pid)),
+                        ),
+                ),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(p.muted)
+                .overflow_hidden()
+                .child(row.title.clone()),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .child(widgets::kv("位置", format!("{}, {}", row.x, row.y), true, p))
+                .child(widgets::kv("尺寸", format!("{}×{}", row.w, row.h), true, p))
+                .child(widgets::kv("状态", status.to_string(), false, p)),
+        )
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .flex_wrap()
+                .gap_2()
+                .child(div().w(px(128.)).child(widgets::icon_button(
+                    "d-topmost",
+                    IconName::Star,
+                    "置顶 / 取消",
+                    false,
+                    p,
+                    state.click(cx, |s, _| s.toggle_topmost()),
+                )))
+                .child(div().w(px(128.)).child(widgets::icon_button(
+                    "d-restore",
+                    IconName::RotateCw,
+                    "还原",
+                    false,
+                    p,
+                    state.click(cx, |s, _| s.restore()),
+                )))
+                .child(div().w(px(128.)).child(widgets::icon_button(
+                    "d-center",
+                    IconName::Frame,
+                    "居中",
+                    false,
+                    p,
+                    state.click(cx, |s, _| s.apply_align("center")),
+                )))
+                .child(div().w(px(128.)).child(widgets::icon_button(
+                    "d-full",
+                    IconName::Maximize,
+                    "整屏",
+                    false,
+                    p,
+                    state.click(cx, |s, _| s.apply_align("full")),
+                )))
+                .child(div().w(px(128.)).child(widgets::icon_button(
+                    "d-left",
+                    IconName::PanelLeft,
+                    "左半",
+                    false,
+                    p,
+                    state.click(cx, |s, _| s.apply_align("left")),
+                )))
+                .child(div().w(px(128.)).child(widgets::icon_button(
+                    "d-right",
+                    IconName::PanelRight,
+                    "右半",
+                    false,
+                    p,
+                    state.click(cx, |s, _| s.apply_align("right")),
+                ))),
+        )
 }

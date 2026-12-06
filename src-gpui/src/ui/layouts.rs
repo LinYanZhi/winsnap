@@ -1,9 +1,9 @@
-//! 布局页：内置/自定义布局列表 + 区域预览（点区域即套用到选中窗口）。
-
-use gpui_kit::prelude::*;
+//! 布局页：左侧布局卡（带缩略图）+ 大区域预览，点区域套用到选中窗口。
 
 use super::widgets::{self, Palette};
 use crate::app::AppState;
+use gpui_kit::component::{Icon, IconName};
+use gpui_kit::prelude::*;
 use gpui_kit::*;
 use winsnap_core::layouts::Layout;
 
@@ -14,13 +14,14 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
         .selected_row()
         .map(|r| format!("{} — {}", r.app, r.title))
         .unwrap_or_else(|| "未选中窗口".to_string());
+    let has_target = state.selected_row().is_some();
 
     let mut list = div()
         .id("layout-list")
         .flex()
         .flex_col()
         .gap_2()
-        .w(px(232.))
+        .w(px(280.))
         .flex_shrink_0()
         .h_full()
         .overflow_y_scroll();
@@ -30,23 +31,36 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
             div()
                 .id(SharedString::from(format!("layout-{i}")))
                 .flex()
-                .flex_col()
-                .gap_1()
-                .px_3()
-                .py_3()
+                .flex_row()
+                .items_center()
+                .gap_3()
+                .p_2()
                 .rounded(px(10.))
                 .border_1()
                 .border_color(if active { p.primary } else { p.border })
-                .bg(if active { p.selection } else { p.sidebar })
+                .bg(if active { p.accent_soft } else { p.panel })
                 .cursor_pointer()
                 .hover(|d| d.bg(p.accent))
                 .on_click(state.click(cx, move |s, _| s.layout_sel = i))
-                .child(div().text_sm().child(layout.name.clone()))
+                .child(mini_map(layout, p))
                 .child(
                     div()
-                        .text_xs()
-                        .text_color(p.muted)
-                        .child(format!("{} 个区域", layout.zones.len())),
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .text_size(px(12.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(layout.name.clone()),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(10.))
+                                .text_color(p.muted)
+                                .child(format!("{} 个区域", layout.zones.len())),
+                        ),
                 ),
         );
     }
@@ -65,14 +79,43 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
         .flex_col()
         .size_full()
         .gap_3()
-        .child(widgets::title("布局", "区域预设 · 点区域把选中窗口套进去", p))
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_lg()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("布局"),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(p.muted)
+                                .child("内置预设与应用 · 点区域把选中窗口套进去"),
+                        ),
+                )
+                .child(widgets::chip(
+                    if has_target { "已选中窗口" } else { "先在窗口页选一个窗口" },
+                    if has_target { p.success } else { p.warning },
+                    p,
+                )),
+        )
         .child(
             div()
                 .flex()
                 .flex_row()
                 .flex_1()
                 .min_h_0()
-                .gap_4()
+                .gap_3()
                 .child(list)
                 .child(
                     div()
@@ -80,16 +123,50 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                         .flex_col()
                         .flex_1()
                         .min_w_0()
-                        .gap_2()
+                        .gap_3()
                         .child(preview),
                 ),
         )
         .child(
             div()
-                .text_xs()
-                .text_color(p.muted)
-                .child(format!("当前目标：{target}")),
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .child(Icon::new(IconName::Info).size(px(12.)).text_color(p.muted))
+                .child(
+                    div()
+                        .text_size(px(11.))
+                        .text_color(p.muted)
+                        .child(format!("当前目标：{target}")),
+                ),
         )
+}
+
+/// 布局卡左侧的小缩略图
+fn mini_map(layout: &Layout, p: &Palette) -> impl IntoElement {
+    let mut map = div()
+        .relative()
+        .w(px(64.))
+        .h(px(40.))
+        .flex_shrink_0()
+        .rounded(px(5.))
+        .bg(p.bg)
+        .border_1()
+        .border_color(p.border);
+    for zone in &layout.zones {
+        map = map.child(
+            div()
+                .absolute()
+                .left(relative(zone.x as f32))
+                .top(relative(zone.y as f32))
+                .w(relative(zone.w as f32))
+                .h(relative(zone.h as f32))
+                .border_1()
+                .border_color(p.primary),
+        );
+    }
+    map
 }
 
 fn canvas(
@@ -101,7 +178,8 @@ fn canvas(
     let mut canvas = div()
         .relative()
         .w_full()
-        .h(px(380.))
+        .flex_1()
+        .min_h(px(240.))
         .overflow_hidden()
         .rounded(px(12.))
         .bg(p.bg)
@@ -120,16 +198,33 @@ fn canvas(
                 .h(relative(zone.h as f32))
                 .border_1()
                 .border_color(p.primary)
-                .bg(p.sidebar)
+                .bg(p.accent_soft)
                 .cursor_pointer()
                 .hover(|d| d.bg(p.accent))
                 .on_click(state.click(cx, move |s, _| s.apply_zone(zone)))
                 .child(
                     div()
-                        .p_2()
-                        .text_xs()
-                        .text_color(p.muted)
-                        .child(format!("区域 {}", i + 1)),
+                        .p_3()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_size(px(11.))
+                                .text_color(p.muted)
+                                .child(format!("区域 {}", i + 1)),
+                        )
+                        .child(
+                            div()
+                                .font_family("Consolas")
+                                .text_size(px(10.))
+                                .text_color(p.muted)
+                                .child(format!(
+                                    "{:.0}% × {:.0}%",
+                                    zone.w * 100.0,
+                                    zone.h * 100.0
+                                )),
+                        ),
                 ),
         );
     }
@@ -140,8 +235,22 @@ fn canvas(
         .gap_2()
         .child(
             div()
-                .text_sm()
-                .child(format!("{} · 共 {} 个区域", layout.name, layout.zones.len())),
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(format!("{} · {} 个区域", layout.name, layout.zones.len())),
+                )
+                .child(
+                    div()
+                        .text_size(px(10.))
+                        .text_color(p.muted)
+                        .child("点任意区域应用"),
+                ),
         )
         .child(canvas)
 }

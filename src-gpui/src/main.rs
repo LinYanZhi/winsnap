@@ -13,7 +13,10 @@ use gpui_kit::component::{Theme, ThemeMode, TitleBar};
 use gpui_kit::*;
 
 fn main() {
-    gpui_kit::application().run(|cx| {
+    // 图标资源必须显式注册，否则 Icon 渲染为空白（gpui-kit 不会自动挂载）
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::Assets)
+        .run(|cx| {
         gpui_kit::init(cx);
         Theme::change(ThemeMode::Dark, None, cx);
 
