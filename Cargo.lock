@@ -8389,6 +8389,7 @@ name = "winsnap-core"
 version = "0.2.0"
 dependencies = [
  "image",
+ "rdev",
  "serde",
  "serde_json",
  "windows 0.58.0",

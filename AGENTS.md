@@ -66,7 +66,8 @@ winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件�
 
 - 只依赖 `winsnap-core` 的 `ops` / `settings` / `layouts` / `windows` / `icons`：窗口操作走 `ops::*_hwnd`，
   禁止在 GUI 里直接调 Win32；纯计算继续放 core。
-- 不安装全局钩子（Alt+鼠标/键盘归托盘版），GUI 与托盘版可同时运行。
+- GUI 自己装全局热键（winsnap-core::hotkeys，rdev）：Alt+方向键贴边 / Alt+数字定位 / Alt+滚轮缩放 / Alt+T 置顶 / 暂停键；
+  托盘版在跑时 GUI 不再重复装，两者不叠加响应。**不要用「拉起托盘版」来补功能**——GUI 必须能独立工作。
 - 设置写回同一份 `settings.json`，不另建配置；布局用 `layouts.json`；数据目录由
   `paths.json` 引导（`winsnap-core::paths`），改目录时复制现有文件、不删旧文件。
 - 标题栏的图钉与设置里的「启动时置顶」是同一个开关（`settings.gui_on_top`），

@@ -8,6 +8,8 @@ pub mod daemon;
 pub mod geometry;
 #[cfg(windows)]
 pub mod hotkey_win;
+#[cfg(windows)]
+pub mod hotkeys;
 #[cfg(feature = "icons")]
 pub mod icons;
 pub mod json;

@@ -464,7 +464,7 @@ fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
             "winsnap v{} · winsnap-core · {count} 个窗口",
             env!("CARGO_PKG_VERSION")
         ))
-        .child("Alt+鼠标 / Alt+方向键 由托盘版提供 · GUI 不占用热键")
+        .child("Alt+方向键 / Alt+数字 / Alt+滚轮：GUI 与托盘版任一生效")
 }
 
 /// 右键菜单：绝对定位在光标处；外层透明层负责点击任意处关闭。

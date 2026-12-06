@@ -121,7 +121,6 @@ pub struct AppState {
     pub layouts: Vec<Layout>,
     pub layout_sel: usize,
     pub status: String,
-    tray_noted: bool,
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
     /// 折叠的分组（按应用名）
@@ -159,7 +158,6 @@ impl AppState {
             layouts: LayoutStore::load().effective(),
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
-            tray_noted: false,
             menu: None,
             collapsed: std::collections::HashSet::new(),
         };
@@ -200,9 +198,12 @@ impl AppState {
                 if let Some(win) = windows::own() {
                     tray_icon::spawn(win.hwnd);
                 }
-                // Alt+鼠标 / Alt+方向键 / Alt+6 这些热键在托盘版里；只开 GUI 时补拉起它
-                if !daemon::tray_running() && daemon::ensure_tray() {
-                    this.status = "已自动拉起托盘版（Alt+热键可用）".to_string();
+                // 全局热键：托盘版在跑就交给它（避免双响应）；只开 GUI 时由 GUI 自己装
+                if daemon::tray_running() {
+                    this.status = "热键由托盘版接管".to_string();
+                } else {
+                    winsnap_core::hotkeys::spawn(this.settings.shortcuts.clone());
+                    this.status = "Alt+方向键 / Alt+数字 / Alt+滚轮 由 GUI 接管".to_string();
                 }
             });
         })
@@ -274,10 +275,7 @@ impl AppState {
             }
         }
         self.rows = rows;
-        if !self.tray_noted && tray_icon::READY.load(std::sync::atomic::Ordering::Relaxed) {
-            self.tray_noted = true;
-            self.status = "托盘图标已添加（左键显示/隐藏，右键菜单）".to_string();
-        }
+
     }
 
     pub fn selected_row(&self) -> Option<&WindowRow> {
