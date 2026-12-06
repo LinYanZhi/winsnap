@@ -150,6 +150,13 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                             Switch::new("sw-window")
                                 .checked(s.snap_window)
                                 .on_change(state.toggle(cx, |st, v| st.set_flag(Flag::SnapWindow, v))),
+                        ))
+                        .child(row(
+                            p,
+                            IconName::Close,
+                            "关闭按钮",
+                            "点右上角关闭时：询问 / 收进托盘 / 退出",
+                            close_segment(state, cx, p),
                         )),
                 ))
                 .child(section(
@@ -636,6 +643,40 @@ fn theme_segment(
                 .hover(move |d| d.bg(if active { p.primary } else { p.hover }))
                 .on_click(state.click_ctx(cx, move |this, cx| this.set_theme(value, cx)))
                 .child(div().text_size(px(widgets::FONT_SMALL)).child(label)),
+        );
+    }
+    seg
+}
+/// 关闭行为分段控件：询问 / 收进托盘 / 退出
+fn close_segment(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> impl IntoElement {
+    let current = state.settings.close_action.clone();
+    let mut seg = div()
+        .flex()
+        .flex_row()
+        .gap_1()
+        .p_1()
+        .rounded(px(6.))
+        .bg(p.control)
+        .border_1()
+        .border_color(p.border);
+    for (value, label) in [("ask", "询问"), ("tray", "收进托盘"), ("exit", "退出")] {
+        let active = current == value;
+        seg = seg.child(
+            div()
+                .id(SharedString::from(format!("close-{value}")))
+                .px_2()
+                .py_1()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .when(active, |d| d.bg(p.primary).text_color(p.on_accent))
+                .when(!active, |d| d.text_color(p.muted))
+                .hover(move |d| d.bg(if active { p.primary } else { p.hover }))
+                .on_click(state.click(cx, move |this, _| this.set_close_action(value)))
+                .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).child(label)),
         );
     }
     seg

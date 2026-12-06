@@ -139,6 +139,7 @@ impl Render for AppState {
             )
             .child(status_bar(&p, count))
             .when_some(menu, |d, pos| d.child(context_menu(self, cx, &p, pos)))
+            .when(self.close_ask, |d| d.child(close_dialog(self, cx, &p)))
     }
 }
 
@@ -278,14 +279,7 @@ fn caption_buttons(
             p.fg,
             p.fg,
         ))
-        .child(caption_button(
-            "caption-close",
-            WindowControlArea::Close,
-            IconName::WindowClose,
-            p.danger,
-            white(),
-            p.fg,
-        ))
+        .child(close_button(state, cx, p))
 }
 
 fn caption_button(
@@ -577,4 +571,152 @@ fn menu_item(
         .hover(move |d| d.bg(hover))
         .on_click(on_click)
         .child(label)
+}
+/// 自定义关闭按钮：不直接关窗，交给 settings.close_action（退出 / 收进托盘 / 询问）。
+fn close_button(_state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    let danger = p.danger;
+    div()
+        .id("caption-close")
+        .flex_shrink_0()
+        .w(px(CAPTION_W))
+        .h(px(CAPTION_H))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(p.fg)
+        .cursor_pointer()
+        .hover(move |d| d.bg(danger).text_color(white()))
+        .tooltip(|window, cx| Tooltip::new("关闭").build(window, cx))
+        .on_click(cx.listener(|this: &mut AppState, _e: &ClickEvent, _w, cx| {
+            this.request_close(cx);
+        }))
+        .child(Icon::new(IconName::WindowClose).size(px(14.)))
+}
+
+/// 关闭确认框：最小化到托盘 / 退出 / 取消，可记住选择。
+fn close_dialog(
+    state: &mut AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> impl IntoElement {
+    let remember = state.close_remember;
+    let check_fg = if remember { p.on_accent } else { p.transparent };
+    let check_bg = if remember { p.primary } else { p.control };
+
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .bg(Hsla { a: 0.45, ..rgb(0x000000).into() })
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this: &mut AppState, _e: &MouseDownEvent, _w, cx| {
+                        this.close_ask = false;
+                        cx.notify();
+                    }),
+                ),
+        )
+        .child(
+            div()
+                .absolute()
+                .left(px(360.))
+                .top(px(250.))
+                .w(px(440.))
+                .p_5()
+                .rounded(px(widgets::RADIUS_CARD))
+                .bg(p.popover)
+                .border_1()
+                .border_color(p.border_strong)
+                .flex()
+                .flex_col()
+                .gap_4()
+                .child(
+                    div()
+                        .text_size(px(widgets::fs(widgets::FONT_TITLE)))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child("关闭 winsnap"),
+                )
+                .child(
+                    div()
+                        .text_size(px(widgets::fs(widgets::FONT_BASE)))
+                        .text_color(p.muted)
+                        .child("最小化到托盘后，仍可用托盘图标或热键再打开。"),
+                )
+                .child(
+                    div()
+                        .id("close-remember")
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .cursor_pointer()
+                        .on_click(state.click(cx, |this, _| {
+                            this.close_remember = !this.close_remember;
+                        }))
+                        .child(
+                            div()
+                                .w(px(16.))
+                                .h(px(16.))
+                                .rounded(px(4.))
+                                .bg(check_bg)
+                                .border_1()
+                                .border_color(p.border_strong)
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .child(
+                                    div()
+                                        .text_size(px(11.))
+                                        .text_color(check_fg)
+                                        .child("✓"),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .text_size(px(widgets::fs(widgets::FONT_SMALL)))
+                                .text_color(p.muted)
+                                .child("记住我的选择（可在设置里改）"),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .justify_end()
+                        .gap_2()
+                        .child(widgets::icon_button(
+                            "close-cancel",
+                            IconName::Close,
+                            "取消",
+                            false,
+                            p,
+                            state.click(cx, |this, _| {
+                                this.close_ask = false;
+                            }),
+                        ))
+                        .child(widgets::icon_button(
+                            "close-tray",
+                            IconName::Minimize,
+                            "最小化到托盘",
+                            false,
+                            p,
+                            state.click(cx, |this, cx| this.close_to_tray(cx)),
+                        ))
+                        .child(widgets::icon_button(
+                            "close-exit",
+                            IconName::WindowClose,
+                            "退出",
+                            true,
+                            p,
+                            state.click(cx, |this, cx| this.close_exit(cx)),
+                        )),
+                ),
+        )
 }

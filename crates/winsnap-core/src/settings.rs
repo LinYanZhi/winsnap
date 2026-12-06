@@ -59,6 +59,9 @@ pub struct Settings {
     pub sort_col: i32,
     #[serde(skip_serializing_if = "is_false")]
     pub sort_desc: bool,
+    /// 点关闭按钮时：ask / tray / exit
+    #[serde(skip_serializing_if = "is_ask")]
+    pub close_action: String,
     /// 上次的窗口位置与大小
     #[serde(skip_serializing_if = "is_240")]
     pub win_x: i32,
@@ -68,6 +71,10 @@ pub struct Settings {
     pub win_w: i32,
     #[serde(skip_serializing_if = "is_780")]
     pub win_h: i32,
+}
+
+fn is_ask(v: &String) -> bool {
+    v == "ask"
 }
 
 fn is_240(v: &i32) -> bool {
@@ -128,6 +135,7 @@ impl Default for Settings {
             col_size: 92,
             sort_col: -1,
             sort_desc: false,
+            close_action: "ask".to_string(),
             win_x: 240,
             win_y: 120,
             win_w: 1180,

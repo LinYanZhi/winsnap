@@ -136,6 +136,10 @@ pub struct AppState {
 
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
+    /// 关闭确认对话框是否打开
+    pub close_ask: bool,
+    /// 对话框里「记住选择」
+    pub close_remember: bool,
     /// 布局绘制模式（拖拽画分区）
     pub drawing: bool,
     pub draw_start: Option<(f32, f32)>,
@@ -210,6 +214,8 @@ impl AppState {
             },
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
+            close_ask: false,
+            close_remember: false,
             drawing: false,
             draw_start: None,
             draw_now: None,
@@ -601,6 +607,56 @@ impl AppState {
         self.draw_start = None;
         self.draw_now = None;
         self.status = "在画布上拖拽出一个分区".to_string();
+    }
+
+    // ── 关闭行为 ────────────────────────────────────
+
+    /// 点关闭按钮：按设置决定退出、收进托盘，或先问一次。
+    pub fn request_close(&mut self, cx: &mut Context<Self>) {
+        match self.settings.close_action.as_str() {
+            "tray" => self.close_to_tray(cx),
+            "exit" => cx.quit(),
+            _ => {
+                self.close_ask = true;
+                cx.notify();
+            }
+        }
+    }
+
+    /// 收进托盘（窗口隐藏，托盘菜单/热键可再打开）。
+    pub fn close_to_tray(&mut self, _cx: &mut App) {
+        if self.close_remember {
+            self.settings.close_action = "tray".to_string();
+            self.save_settings();
+        }
+        if let Some(win) = windows::own() {
+            winsnap_core::ops::hide_hwnd(win.hwnd);
+        }
+        self.close_ask = false;
+        self.status = "已收进托盘（托盘图标里可再打开）".to_string();
+    }
+
+    /// 退出应用。
+    pub fn close_exit(&mut self, cx: &mut App) {
+        if self.close_remember {
+            self.settings.close_action = "exit".to_string();
+            self.save_settings();
+        }
+        cx.quit();
+    }
+
+    /// 设置页直接改关闭行为。
+    pub fn set_close_action(&mut self, value: &str) {
+        self.settings.close_action = value.to_string();
+        self.save_settings();
+        self.status = format!(
+            "关闭行为：{}",
+            match value {
+                "tray" => "最小化到托盘",
+                "exit" => "退出程序",
+                _ => "每次询问",
+            }
+        );
     }
 
     /// 两点绘制：第一次点击定起点，第二次点击定终点并落库。

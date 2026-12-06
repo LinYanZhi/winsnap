@@ -114,6 +114,14 @@ pub fn window_rect(hwnd: isize) -> (i32, i32, i32, i32) {
     win32::get_window_rect(as_hwnd(hwnd))
 }
 
+/// 把窗口藏起来（关闭按钮选「最小化到托盘」时用）。
+pub fn hide_hwnd(hwnd: isize) {
+    use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
+    unsafe {
+        let _ = ShowWindow(as_hwnd(hwnd), SW_HIDE);
+    }
+}
+
 pub fn activate_hwnd(hwnd: isize) {
     use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SetForegroundWindow, ShowWindow};
     let h = as_hwnd(hwnd);
