@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputEvent, InputState};
 use gpui_kit::*;
 use winsnap_core::layouts::{Layout, LayoutStore, Zone};
 use winsnap_core::paths;
@@ -85,6 +85,11 @@ pub struct AppState {
     pub logo: Arc<Image>,
     /// 数据目录编辑框（点「修改」后才出现）
     pub path_edit: Option<Entity<InputState>>,
+    /// 顶栏搜索框
+    pub search: Entity<InputState>,
+    /// 当前搜索词（小写比较）
+    pub query: String,
+    _search_sub: Subscription,
     pub rows: Vec<WindowRow>,
     pub selected: Option<isize>,
     pub settings: Settings,
@@ -94,10 +99,23 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn new(cx: &mut Context<Self>, start_page: Page) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>, start_page: Page) -> Self {
+        let search = cx.new(|cx| {
+            InputState::new(window, cx).placeholder("搜索窗口、应用或 PID")
+        });
+        let sub = cx.subscribe(&search, |this, _input, event: &InputEvent, cx| {
+            if matches!(event, InputEvent::Change) {
+                this.query = this.search.read(cx).value().to_string();
+                cx.notify();
+            }
+        });
+
         let mut state = Self {
             page: start_page,
             page_from: start_page.index() as f32,
+            search,
+            query: String::new(),
+            _search_sub: sub,
             icons: HashMap::new(),
             logo: Arc::new(Image::from_bytes(
                 ImageFormat::Png,
@@ -197,6 +215,22 @@ impl AppState {
 
     pub fn selected_row(&self) -> Option<&WindowRow> {
         self.selected.and_then(|h| self.rows.iter().find(|r| r.hwnd == h))
+    }
+
+    /// 经过顶栏搜索过滤后的窗口（应用名 / 标题 / PID）
+    pub fn visible_rows(&self) -> Vec<&WindowRow> {
+        let q = self.query.trim().to_lowercase();
+        if q.is_empty() {
+            return self.rows.iter().collect();
+        }
+        self.rows
+            .iter()
+            .filter(|r| {
+                r.app.to_lowercase().contains(&q)
+                    || r.title.to_lowercase().contains(&q)
+                    || r.pid.to_string().contains(&q)
+            })
+            .collect()
     }
 
     /// 重新读取设置与布局（托盘版可能刚改过）。

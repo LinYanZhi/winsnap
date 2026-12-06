@@ -43,8 +43,8 @@ fn main() {
             ..TitleBar::window_options()
         };
 
-        gpui_kit::open_window(options, cx, move |_, cx| {
-            cx.new(move |cx| AppState::new(cx, start_page))
+        gpui_kit::open_window(options, cx, move |window, cx| {
+            cx.new(move |cx| AppState::new(window, cx, start_page))
         })
         .expect("打开 winsnap 窗口失败");
     });

@@ -7,11 +7,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
-    let rows = state.rows.clone();
+    let rows: Vec<WindowRow> = state.visible_rows().into_iter().cloned().collect();
     let selected = state.selected;
     let status = state.status.clone();
     let selected_row = state.selected_row().cloned();
     let total = rows.len();
+    let all = state.rows.len();
+    let filtered = !state.query.trim().is_empty();
     let pinned = rows.iter().filter(|r| r.topmost).count();
     let minimized = rows.iter().filter(|r| r.minimized).count();
 
@@ -25,7 +27,17 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .flex()
                 .flex_row()
                 .gap_3()
-                .child(stat(p, p.primary, "可见窗口", total.to_string(), "每秒自动刷新"))
+                .child(stat(
+                    p,
+                    p.primary,
+                    "可见窗口",
+                    total.to_string(),
+                    &if filtered {
+                        format!("匹配 {total} / {all}")
+                    } else {
+                        "每秒自动刷新".to_string()
+                    },
+                ))
                 .child(stat(p, p.warning, "已置顶", pinned.to_string(), "Alt+T 切换"))
                 .child(stat(p, p.success, "最小化", minimized.to_string(), "可一键还原"))
                 .child(stat(
