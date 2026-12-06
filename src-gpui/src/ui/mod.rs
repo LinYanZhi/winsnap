@@ -73,7 +73,9 @@ impl Render for AppState {
                 this.focus_search(window, cx);
             }))
             .on_action(cx.listener(|this, _: &crate::app::ClearSearch, window, cx| {
-                if this.menu.is_some() {
+                if this.close_ask {
+                    this.close_ask = false;
+                } else if this.menu.is_some() {
                     this.close_menu();
                 } else {
                     this.clear_search(window, cx);
@@ -501,6 +503,7 @@ fn context_menu(
         .bg(p.popover)
         .border_1()
         .border_color(p.border_strong)
+                .occlude()
         .flex()
         .flex_col()
         .child(menu_item("ctx-center", "居中", p, state.click(cx, |this, _| {
@@ -614,14 +617,7 @@ fn close_dialog(
                 .top_0()
                 .left_0()
                 .size_full()
-                .bg(Hsla { a: 0.45, ..rgb(0x000000).into() })
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(|this: &mut AppState, _e: &MouseDownEvent, _w, cx| {
-                        this.close_ask = false;
-                        cx.notify();
-                    }),
-                ),
+                .bg(Hsla { a: 0.45, ..rgb(0x000000).into() }),
         )
         .child(
             div()
@@ -634,6 +630,7 @@ fn close_dialog(
                 .bg(p.popover)
                 .border_1()
                 .border_color(p.border_strong)
+                .occlude()
                 .flex()
                 .flex_col()
                 .gap_4()
