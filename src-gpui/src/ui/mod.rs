@@ -1,5 +1,8 @@
-//! 主界面：参照 Argus 的顶栏（左边品牌、中间搜索、右边图钉与窗口按钮）+
-//! 横向标签页 + 内容区 + 状态栏。
+//! 主界面：照 Argus 的窗口顶栏（品牌 / 居中搜索 / 图钉 + 三个系统按钮）、
+//! 横向标签页、内容区、状态栏。
+//!
+//! 顶栏按钮簇参照 Argus `caption.rs`：四个 46×32 的按钮贴着右上角，
+//! 图钉在最左（置顶时实心高亮），最小化 / 最大化和关闭走原生窗口控制区。
 
 pub mod layouts;
 pub mod settings;
@@ -10,19 +13,27 @@ use std::time::Duration;
 
 use crate::app::{AppState, Flag, Page};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::{Icon, IconName, TitleBar};
+use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
 use widgets::Palette;
 
+/// 与 Argus 一致的标题栏按钮尺寸
+const CAPTION_W: f32 = 46.;
+const CAPTION_H: f32 = 32.;
+/// 顶栏总高（按钮 32 + 下方 8px 拖拽带）
+const TITLE_H: f32 = 40.;
+
 impl Render for AppState {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::of(cx);
         let page = self.page;
         let count = self.rows.len();
         let pinned = self.rows.iter().filter(|r| r.topmost).count();
         let minimized = self.rows.iter().filter(|r| r.minimized).count();
+        let maximized = window.is_maximized();
 
         let body = match page {
             Page::Windows => windows::render(self, cx, &p).into_any_element(),
@@ -36,7 +47,7 @@ impl Render for AppState {
             .size_full()
             .bg(p.bg)
             .text_color(p.fg)
-            .child(TitleBar::new().child(title_bar(self, cx, &p)))
+            .child(title_row(self, cx, &p, maximized))
             .child(tab_bar(self, cx, &p, count, pinned, minimized))
             .child(
                 div()
@@ -52,44 +63,72 @@ impl Render for AppState {
     }
 }
 
-/// Argus 的顶栏：应用图标 + 名称 + 居中搜索 + 图钉 + 系统窗口按钮。
-fn title_bar(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+/// 顶栏：左侧品牌、居中搜索、右侧按钮簇（图钉 + 最小化/最大化/关闭）。
+fn title_row(
+    state: &mut AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    maximized: bool,
+) -> impl IntoElement {
     div()
+        .id("title-row")
         .flex()
         .flex_row()
         .w_full()
-        .px_4()
-        .h(px(48.))
-        .items_center()
-        .gap_3()
+        .h(px(TITLE_H))
+        .flex_shrink_0()
         .child(
             div()
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap_2()
-                .w(px(208.))
-                .flex_shrink_0()
-                .child(img(state.logo.clone()).w(px(20.)).h(px(20.)))
+                .flex_1()
+                .min_w_0()
+                .h_full()
                 .child(
                     div()
-                        .text_size(px(13.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child("winsnap"),
-                ),
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .h_full()
+                        .px_4()
+                        // 品牌区整块可拖动窗口
+                        .window_control_area(WindowControlArea::Drag)
+                        .child(img(state.logo.clone()).w(px(20.)).h(px(20.)))
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child("winsnap"),
+                        ),
+                )
+                .child(drag_fill())
+                .child(search_box(state, p))
+                .child(drag_fill()),
         )
         .child(
             div()
                 .flex()
-                .flex_1()
-                .flex_row()
-                .justify_center()
-                .child(search_box(state, p)),
+                .flex_col()
+                .h_full()
+                .flex_shrink_0()
+                .child(caption_buttons(state, cx, p, maximized))
+                // 按钮下方留一条可拖拽的带子（Argus 同款）
+                .child(
+                    div()
+                        .w_full()
+                        .flex_grow(1.)
+                        .window_control_area(WindowControlArea::Drag),
+                ),
         )
-        // 图钉贴最右，和系统窗口按钮同一组
-        .child(pin_button(state, cx, p))
-        // 右侧留给系统窗口按钮（三个 35px）
-        .child(div().w(px(105.)).flex_shrink_0())
+}
+
+fn drag_fill() -> Div {
+    div()
+        .flex_grow(1.)
+        .h_full()
+        .window_control_area(WindowControlArea::Drag)
 }
 
 /// 顶栏中间的搜索框：图标 + 输入框 + Ctrl+F 提示
@@ -99,7 +138,7 @@ fn search_box(state: &AppState, p: &Palette) -> impl IntoElement {
         .flex_row()
         .items_center()
         .gap_2()
-        .w(px(460.))
+        .w(px(440.))
         .h(px(30.))
         .px_3()
         .rounded(px(8.))
@@ -108,16 +147,13 @@ fn search_box(state: &AppState, p: &Palette) -> impl IntoElement {
         .border_color(p.border)
         .child(Icon::new(IconName::Search).size(px(13.)).text_color(p.muted))
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(
-                    Input::new(&state.search)
-                        .appearance(false)
-                        .bordered(false)
-                        .h(px(26.))
-                        .w_full(),
-                ),
+            div().flex_1().min_w_0().child(
+                Input::new(&state.search)
+                    .appearance(false)
+                    .bordered(false)
+                    .h(px(26.))
+                    .w_full(),
+            ),
         )
         .child(
             div()
@@ -131,29 +167,98 @@ fn search_box(state: &AppState, p: &Palette) -> impl IntoElement {
         )
 }
 
-fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
-    use gpui_kit::assets::IconName as AssetIcon;
-    let on = state.settings.gui_on_top;
-    // Argus 的图钉：置顶时实心高亮，取消时灰色（资源见 src/assets.rs）
-    let icon = if on { AssetIcon::Pin } else { AssetIcon::PinOff };
+/// 图钉 + 最小化 + 最大化/还原 + 关闭，四个 46×32
+fn caption_buttons(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    maximized: bool,
+) -> impl IntoElement {
     div()
-        .id("titlebar-pin")
+        .flex()
+        .flex_row()
+        .h(px(CAPTION_H))
+        .flex_shrink_0()
+        .child(pin_button(state, cx, p))
+        .child(caption_button(
+            "caption-min",
+            WindowControlArea::Min,
+            IconName::WindowMinimize,
+            p,
+            false,
+        ))
+        .child(caption_button(
+            "caption-max",
+            WindowControlArea::Max,
+            if maximized {
+                IconName::WindowRestore
+            } else {
+                IconName::WindowMaximize
+            },
+            p,
+            false,
+        ))
+        .child(caption_button(
+            "caption-close",
+            WindowControlArea::Close,
+            IconName::WindowClose,
+            p,
+            true,
+        ))
+}
+
+fn caption_button(
+    id: &'static str,
+    area: WindowControlArea,
+    glyph: IconName,
+    p: &Palette,
+    danger: bool,
+) -> impl IntoElement {
+    let hover = if danger { p.danger } else { p.accent };
+    div()
+        .id(id)
+        .flex_shrink_0()
+        .w(px(CAPTION_W))
+        .h(px(CAPTION_H))
         .flex()
         .items_center()
         .justify_center()
-        .w(px(28.))
-        .h(px(28.))
-        .rounded(px(7.))
-        .cursor_pointer()
-        .when(on, |d| d.bg(p.accent))
-        .hover(|d| d.bg(p.accent))
+        .text_color(if danger { p.fg } else { p.fg })
+        .hover(move |d| {
+            if danger {
+                d.bg(hover).text_color(white())
+            } else {
+                d.bg(hover)
+            }
+        })
+        .window_control_area(area)
+        .child(Icon::new(glyph).size(px(14.)))
+}
+
+fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    use gpui_kit::assets::IconName as AssetIcon;
+    let on = state.settings.gui_on_top;
+    let title = if on { "取消置顶" } else { "始终置顶" };
+    div()
+        .id("caption-on-top")
+        .flex_shrink_0()
+        .w(px(CAPTION_W))
+        .h(px(CAPTION_H))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(p.fg)
+        .hover(move |d| d.bg(p.accent))
+        .tooltip(move |window, cx| Tooltip::new(title).build(window, cx))
+        // 点图钉不能开始拖窗口（Argus 同样 stop_propagation）
+        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(state.click(cx, |this, _| {
             this.set_flag(Flag::GuiOnTop, !this.settings.gui_on_top);
         }))
         .child(
-            Icon::new(icon)
-                .size(px(15.))
-                .text_color(if on { p.primary } else { p.muted }),
+            Icon::new(AssetIcon::Pin)
+                .size(px(14.))
+                .text_color(if on { p.primary } else { p.fg }),
         )
 }
 

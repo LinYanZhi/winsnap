@@ -18,6 +18,7 @@ pub struct Palette {
     pub accent_soft: Hsla,
     pub success: Hsla,
     pub warning: Hsla,
+    pub danger: Hsla,
     pub transparent: Hsla,
 }
 
@@ -37,6 +38,7 @@ impl Palette {
             accent_soft: Hsla { a: 0.14, ..primary },
             success: t.success,
             warning: t.warning,
+            danger: t.danger,
             transparent: t.transparent,
         }
     }
