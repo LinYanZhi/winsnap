@@ -157,6 +157,7 @@ fn main() {
     // 恢复上次保存的开关（settings.json 缺失/损坏时回落到默认值）
     let saved = winsnap_core::settings::Settings::load();
     hotkey_cfg::configure(&saved.shortcuts);
+    winsnap_core::win_theme::apply(winsnap_core::win_theme::mode_of(&saved.theme));
     anim::ANIMATE_ENABLED.store(saved.animate, Ordering::Relaxed);
     snap::SNAP_SCREEN_ENABLED.store(saved.snap_screen, Ordering::Relaxed);
     snap::SNAP_WINDOW_ENABLED.store(saved.snap_window, Ordering::Relaxed);

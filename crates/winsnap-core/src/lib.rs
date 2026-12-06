@@ -25,5 +25,7 @@ pub mod system;
 pub mod topmost;
 #[cfg(windows)]
 pub mod tray_icon;
+#[cfg(windows)]
+pub mod win_theme;
 pub mod win32;
 pub mod windows;
