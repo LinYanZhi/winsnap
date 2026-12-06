@@ -124,7 +124,8 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                         .flex_1()
                         .min_w_0()
                         .gap_3()
-                        .child(preview),
+                        .child(preview)
+                        .child(zone_editor(layouts.get(selected), state, cx, p)),
                 ),
         )
         .child(
@@ -255,4 +256,147 @@ fn canvas(
                 ),
         )
         .child(canvas)
+}
+
+/// 分区编辑：选中分区 → 数值微调 / 新增 / 删除（存回 layouts.json）
+fn zone_editor(
+    layout: Option<&Layout>,
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> AnyElement {
+    let Some(layout) = layout else {
+        return div().into_any_element();
+    };
+    let sel = state.zone_sel.unwrap_or(0).min(layout.zones.len().saturating_sub(1));
+
+    let mut chips = div().flex().flex_row().flex_wrap().gap_2();
+    for (i, z) in layout.zones.iter().enumerate() {
+        let active = i == sel;
+        chips = chips.child(
+            div()
+                .id(SharedString::from(format!("zone-chip-{i}")))
+                .px_2()
+                .py_1()
+                .rounded(px(widgets::RADIUS_CONTROL))
+                .border_1()
+                .border_color(if active { p.primary } else { p.border })
+                .when(active, |d| d.bg(p.accent_soft))
+                .cursor_pointer()
+                .hover(move |d| d.bg(p.hover))
+                .on_click(state.click(cx, move |s, _| s.zone_sel = Some(i)))
+                .child(
+                    div()
+                        .text_size(px(widgets::FONT_SMALL))
+                        .child(format!(
+                            "区域 {}  {}×{}",
+                            i + 1,
+                            pct(z.w),
+                            pct(z.h)
+                        )),
+                ),
+        );
+    }
+
+    let zone = layout.zones.get(sel).cloned();
+    let mut steps = div().flex().flex_row().flex_wrap().items_center().gap_4();
+    for (label, part) in [("左", 0usize), ("上", 1), ("宽", 2), ("高", 3)] {
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .text_size(px(widgets::FONT_SMALL))
+                    .text_color(p.muted)
+                    .child(label),
+            )
+            .child(div().w(px(40.)).text_size(px(widgets::FONT_SMALL)).child(
+                zone.map(|z| match part {
+                    0 => pct(z.x),
+                    1 => pct(z.y),
+                    2 => pct(z.w),
+                    _ => pct(z.h),
+                })
+                .unwrap_or_else(|| "-".to_string()),
+            ));
+        for (sign, text) in [(-1.0f64, "−"), (1.0, "+")] {
+            row = row.child(
+                div()
+                    .id(SharedString::from(format!("zone-{part}-{text}")))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .w(px(22.))
+                    .h(px(22.))
+                    .rounded(px(widgets::RADIUS_CONTROL))
+                    .border_1()
+                    .border_color(p.border)
+                    .cursor_pointer()
+                    .hover(move |d| d.bg(p.hover))
+                    .on_click(state.click(cx, move |s, _| s.bump_zone(part, sign * 0.05)))
+                    .child(div().text_size(px(widgets::FONT_SMALL)).child(text)),
+            );
+        }
+        steps = steps.child(row);
+    }
+
+    let panel = div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .p_3()
+        .rounded(px(widgets::RADIUS_CARD))
+        .bg(p.panel)
+        .border_1()
+        .border_color(p.border)
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(widgets::FONT_TITLE))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child("分区编辑"),
+                )
+                .child(
+                    div()
+                        .text_size(px(widgets::FONT_SMALL))
+                        .text_color(p.muted)
+                        .child("步进 5%，修改即时存进 layouts.json"),
+                ),
+        )
+        .child(chips)
+        .child(steps)
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .gap_2()
+                .child(widgets::icon_button(
+                    "zone-add",
+                    IconName::Plus,
+                    "新增分区",
+                    false,
+                    p,
+                    state.click(cx, |this, _| this.add_zone()),
+                ))
+                .child(widgets::icon_button(
+                    "zone-del",
+                    IconName::Minus,
+                    "删除分区",
+                    false,
+                    p,
+                    state.click(cx, |this, _| this.del_zone()),
+                )),
+        );
+    panel.into_any_element()
+}
+
+fn pct(v: f64) -> String {
+    format!("{:.0}%", v * 100.0)
 }

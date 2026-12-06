@@ -5,6 +5,8 @@
 
 #[cfg(windows)]
 pub mod daemon;
+#[cfg(windows)]
+pub mod drag;
 pub mod geometry;
 #[cfg(windows)]
 pub mod hotkey_win;

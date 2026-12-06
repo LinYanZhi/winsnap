@@ -121,6 +121,9 @@ pub struct AppState {
     pub layouts: Vec<Layout>,
     pub layout_sel: usize,
     pub status: String,
+    /// 当前选中的分区（布局编辑）
+    pub zone_sel: Option<usize>,
+
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
     /// 折叠的分组（按应用名）
@@ -159,6 +162,7 @@ impl AppState {
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
             menu: None,
+            zone_sel: None,
             collapsed: std::collections::HashSet::new(),
         };
         state.reload_windows();
@@ -203,7 +207,9 @@ impl AppState {
                     this.status = "热键由托盘版接管".to_string();
                 } else {
                     winsnap_core::hotkeys::spawn(this.settings.shortcuts.clone());
-                    this.status = "Alt+方向键 / Alt+数字 / Alt+滚轮 由 GUI 接管".to_string();
+                    winsnap_core::drag::set_enabled(this.settings.snap_screen);
+                    winsnap_core::drag::spawn();
+                    this.status = "Alt+拖拽 / 方向键 / 数字 / 滚轮 由 GUI 接管".to_string();
                 }
             });
         })
@@ -452,6 +458,90 @@ impl AppState {
     pub fn adjust_gap(&mut self, delta: i32) {
         self.settings.gap = (self.settings.gap + delta).clamp(0, 64);
         self.save_settings();
+    }
+
+    // ── 布局分区编辑（数值微调，替代 Argus 的拖拽画区；先保证能用） ──
+
+    /// 调整选中分区的 x / y / w / h（0=x 1=y 2=w 3=h，步进 0.05）。
+    pub fn bump_zone(&mut self, part: usize, delta: f64) {
+        let Some(layout) = self.layouts.get(self.layout_sel).cloned() else {
+            return;
+        };
+        let Some(idx) = self.zone_sel else {
+            return;
+        };
+        let mut layout = layout;
+        if idx >= layout.zones.len() {
+            return;
+        }
+        {
+            let z = &mut layout.zones[idx];
+            match part {
+                0 => z.x = (z.x + delta).clamp(0.0, 0.95),
+                1 => z.y = (z.y + delta).clamp(0.0, 0.95),
+                2 => z.w = (z.w + delta).clamp(0.05, 1.0 - z.x),
+                _ => z.h = (z.h + delta).clamp(0.05, 1.0 - z.y),
+            }
+        }
+        if layout.validate().is_err() {
+            return;
+        }
+        let mut store = LayoutStore::load();
+        if store.upsert(layout.clone()).is_ok() {
+            let _ = store.save();
+        }
+        self.layouts[self.layout_sel] = layout;
+        self.status = "分区已保存到布局".to_string();
+    }
+
+    /// 新增一个默认分区（0.3×0.3）。
+    pub fn add_zone(&mut self) {
+        let Some(layout) = self.layouts.get(self.layout_sel).cloned() else {
+            return;
+        };
+        let mut layout = layout;
+        let n = layout.zones.len() as f64;
+        layout.zones.push(Zone {
+            x: (0.05 * n).min(0.6),
+            y: (0.05 * n).min(0.6),
+            w: 0.3,
+            h: 0.3,
+        });
+        if layout.validate().is_err() {
+            return;
+        }
+        let mut store = LayoutStore::load();
+        if store.upsert(layout.clone()).is_ok() {
+            let _ = store.save();
+        }
+        self.zone_sel = Some(layout.zones.len() - 1);
+        self.layouts[self.layout_sel] = layout;
+        self.status = "已新增分区".to_string();
+    }
+
+    /// 删除选中分区（至少保留一个）。
+    pub fn del_zone(&mut self) {
+        let Some(layout) = self.layouts.get(self.layout_sel).cloned() else {
+            return;
+        };
+        let Some(idx) = self.zone_sel else {
+            return;
+        };
+        let mut layout = layout;
+        if layout.zones.len() <= 1 || idx >= layout.zones.len() {
+            return;
+        }
+        layout.zones.remove(idx);
+        if layout.validate().is_err() {
+            return;
+        }
+        let mut store = LayoutStore::load();
+        if store.upsert(layout.clone()).is_ok() {
+            let _ = store.save();
+        }
+        self.zone_sel = Some(idx.min(layout.zones.len() - 1));
+        self.layouts[self.layout_sel] = layout;
+        self.status = "已删除分区".to_string();
     }
 
     /// 切换主题：system / light / dark，立即生效并写回 settings.json。
