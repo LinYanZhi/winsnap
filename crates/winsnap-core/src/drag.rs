@@ -23,7 +23,7 @@ const SNAP: i32 = 7;
 const MIN_W: i32 = 100;
 const MIN_H: i32 = 100;
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct Drag {
     active: bool,
     /// 1 = 移动，2 = 调整大小
@@ -37,6 +37,8 @@ struct Drag {
     b: i32,
     /// 缩放方向（10..17，同托盘版）
     ht: u32,
+    /// 窗口吸附候选（拖拽开始时收集一次）
+    cands: Vec<(i32, i32, i32, i32)>
 }
 
 static DRAG: Mutex<Drag> = Mutex::new(Drag {
@@ -50,8 +52,10 @@ static DRAG: Mutex<Drag> = Mutex::new(Drag {
     r: 0,
     b: 0,
     ht: 0,
+    cands: Vec::new(),
 });
 static ENABLED: Mutex<bool> = Mutex::new(true);
+static WINDOW_SNAP: Mutex<bool> = Mutex::new(false);
 static RELEASED: AtomicBool = AtomicBool::new(false);
 
 /// 调试日志（仅当设置了 WINSNAP_DRAG_LOG=1）：写 %TEMP%\winsnap-drag.log
@@ -73,6 +77,11 @@ fn log(msg: &str) {
 /// 拖动/缩放开关（对应设置里的「屏幕吸附」）。
 pub fn set_enabled(on: bool) {
     *ENABLED.lock().unwrap() = on;
+}
+
+/// 窗口吸附开关（贴其它窗口边缘）。
+pub fn set_window_snap(on: bool) {
+    *WINDOW_SNAP.lock().unwrap() = on;
 }
 
 /// 安装鼠标钩子 + 轮询线程。
@@ -186,13 +195,17 @@ fn begin(x: i32, y: i32, mode: u8) -> bool {
         r,
         b,
         ht,
+        cands: Vec::new(),
     };
+    if *WINDOW_SNAP.lock().unwrap() {
+        d.cands = collect_cands(d.hwnd);
+    }
     RELEASED.store(false, Ordering::Relaxed);
     true
 }
 
 fn poll_once() {
-    let mut d = *DRAG.lock().unwrap();
+    let mut d = DRAG.lock().unwrap().clone();
     if !d.active {
         // 兜底：钩子没装成功时也能拖（与托盘版的轮询检测同构）
         if alt_down() {
@@ -228,7 +241,20 @@ fn poll_once() {
     let hwnd = HWND(d.hwnd as *mut _);
     if d.mode == 1 {
         let (sw, sh) = win32::screen_size();
-        let (nx, ny) = snap_pos(d.l + dx, d.t + dy, d.r - d.l, d.b - d.t, sw, sh);
+        let w = d.r - d.l;
+        let h = d.b - d.t;
+        let mut nx = d.l + dx;
+        let mut ny = d.t + dy;
+        if *ENABLED.lock().unwrap() {
+            let (sx, sy) = snap_pos(nx, ny, w, h, sw, sh);
+            nx = sx;
+            ny = sy;
+        }
+        if !d.cands.is_empty() {
+            let (wx, wy) = snap_windows(nx, ny, w, h, &d.cands);
+            nx = wx;
+            ny = wy;
+        }
         let ok = win32::move_window_to(hwnd, nx, ny);
         log(&format!("move to {nx},{ny} ok={ok}"));
     } else {
@@ -321,5 +347,69 @@ mod tests {
         let (l, t, r, b) = resize_edges(11, 100, 100, 150, 150, -200, 0);
         assert_eq!(r - l, MIN_W);
         assert_eq!(b - t, MIN_H);
+    }
+}
+
+/// 收集窗口吸附候选（排除自己进程的窗口）。
+fn collect_cands(self_hwnd: isize) -> Vec<(i32, i32, i32, i32)> {
+    let pid = std::process::id();
+    crate::ops::list(None, None, 400)
+        .into_iter()
+        .filter(|w| w.hwnd != self_hwnd && w.pid != pid && w.w > 0 && w.h > 0)
+        .map(|w| (w.x, w.y, w.x + w.w, w.y + w.h))
+        .collect()
+}
+
+/// 贴其它窗口边缘：四个方向各自找 7px 内最近的一条边。
+fn snap_windows(
+    nx: i32,
+    ny: i32,
+    w: i32,
+    h: i32,
+    cands: &[(i32, i32, i32, i32)],
+) -> (i32, i32) {
+    let (mut best_dx, mut best_vx) = (SNAP + 1, nx);
+    let (mut best_dy, mut best_vy) = (SNAP + 1, ny);
+    for &(cl, ct, cr, cb) in cands {
+        let d = (nx - cr).abs();
+        if d <= SNAP && d < best_dx {
+            best_dx = d;
+            best_vx = cr;
+        }
+        let d = ((nx + w) - cl).abs();
+        if d <= SNAP && d < best_dx {
+            best_dx = d;
+            best_vx = cl - w;
+        }
+        let d = (ny - cb).abs();
+        if d <= SNAP && d < best_dy {
+            best_dy = d;
+            best_vy = cb;
+        }
+        let d = ((ny + h) - ct).abs();
+        if d <= SNAP && d < best_dy {
+            best_dy = d;
+            best_vy = ct - h;
+        }
+    }
+    (best_vx, best_vy)
+}
+
+#[cfg(test)]
+mod window_snap_tests {
+    use super::*;
+    #[test]
+    fn window_snap_aligns_edges_within_seven_pixels() {
+        let c = [(100, 100, 500, 400)];
+        // 左边缘贴候选右边缘
+        assert_eq!(snap_windows(503, 50, 200, 100, &c).0, 500);
+        // 右边缘贴候选左边缘
+        assert_eq!(snap_windows(-97, 50, 200, 100, &c).0, -100);
+        // 上边缘贴候选下边缘
+        assert_eq!(snap_windows(50, 398, 200, 100, &c).1, 400);
+        // 下边缘贴候选上边缘
+        assert_eq!(snap_windows(50, 4, 200, 100, &c).1, 0);
+        // 超过阈值不吸
+        assert_eq!(snap_windows(600, 50, 200, 100, &c).0, 600);
     }
 }

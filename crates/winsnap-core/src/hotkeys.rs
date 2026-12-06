@@ -16,6 +16,14 @@ use crate::win32;
 
 static PAUSED: AtomicBool = AtomicBool::new(false);
 
+/// 当前生效的快捷键配置（设置改动后热更新，不用重启）
+static SPEC: Mutex<Option<Shortcuts>> = Mutex::new(None);
+
+/// 更新快捷键配置（设置页改动后调用）。
+pub fn set_spec(spec: Shortcuts) {
+    *SPEC.lock().unwrap() = Some(spec);
+}
+
 /// 是否处于暂停状态（暂停时不响应任何动作键）。
 pub fn is_paused() -> bool {
     PAUSED.load(Ordering::Relaxed)
@@ -23,21 +31,23 @@ pub fn is_paused() -> bool {
 
 /// 安装全局热键监听（阻塞在独立线程里）。
 pub fn spawn(spec: Shortcuts) {
+    set_spec(spec.clone());
     std::thread::Builder::new()
         .name("winsnap-hotkeys".into())
         .spawn(move || {
             let mods: Arc<Mutex<HashSet<Key>>> = Arc::new(Mutex::new(HashSet::new()));
             let state = mods.clone();
-            let _ = rdev::listen(move |event| handle(event, &state, &spec));
+            let _ = rdev::listen(move |event| handle(event, &state));
         })
         .ok();
 }
 
-fn handle(event: rdev::Event, mods: &Arc<Mutex<HashSet<Key>>>, spec: &Shortcuts) {
+fn handle(event: rdev::Event, mods: &Arc<Mutex<HashSet<Key>>>) {
+    let spec = SPEC.lock().unwrap().clone().unwrap_or_default();
     match event.event_type {
         EventType::KeyPress(key) => {
             mods.lock().unwrap().insert(key);
-            on_key(key, mods, spec);
+            on_key(key, mods, &spec);
         }
         EventType::KeyRelease(key) => {
             mods.lock().unwrap().remove(&key);

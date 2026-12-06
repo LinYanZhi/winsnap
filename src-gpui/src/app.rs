@@ -235,6 +235,7 @@ impl AppState {
                 } else {
                     winsnap_core::hotkeys::spawn(this.settings.shortcuts.clone());
                     winsnap_core::drag::set_enabled(this.settings.snap_screen);
+                    winsnap_core::drag::set_window_snap(this.settings.snap_window);
                     winsnap_core::drag::spawn();
                     this.status = "Alt+拖拽 / 方向键 / 数字 / 滚轮 由 GUI 接管".to_string();
                 }
@@ -500,9 +501,15 @@ impl AppState {
             Flag::Wheel => self.settings.shortcuts.wheel = value,
         }
         self.save_settings();
+        // 开关要能实时生效：拖拽/热键模块持有的是启动时的快照，这里主动推一次
         match key {
             Flag::GuiOnTop => self.apply_own_topmost(value),
             Flag::ShowMinimized => self.reload_windows(),
+            Flag::SnapScreen => winsnap_core::drag::set_enabled(value),
+            Flag::SnapWindow => winsnap_core::drag::set_window_snap(value),
+            Flag::Edge | Flag::Grid | Flag::Wheel => {
+                winsnap_core::hotkeys::set_spec(self.settings.shortcuts.clone())
+            }
             _ => {}
         }
     }
