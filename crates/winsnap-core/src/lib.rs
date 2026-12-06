@@ -4,6 +4,8 @@
 //! 共用同一套窗口操作与持久化逻辑，避免两套后端。
 
 pub mod geometry;
+#[cfg(windows)]
+pub mod hotkey_win;
 #[cfg(feature = "icons")]
 pub mod icons;
 pub mod json;
@@ -12,6 +14,7 @@ pub mod model;
 pub mod ops;
 pub mod paths;
 pub mod settings;
+pub mod shortcuts;
 pub mod topmost;
 pub mod win32;
 pub mod windows;

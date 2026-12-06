@@ -1,7 +1,7 @@
 //! 设置页：分组卡片（交互 / 窗口 / 摆位 / 文件），改动即时写回 settings.json。
 
 use super::widgets::{self, Palette};
-use crate::app::{AppState, Flag};
+use crate::app::{AppState, Flag, HotkeyField};
 use gpui_kit::component::input::Input;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{Icon, IconName};
@@ -162,7 +162,70 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 ))
                 .child(section(
                     p,
-                    IconName::Square,
+                    IconName::SquareTerminal,
+                    "快捷键",
+                    "显示/隐藏与置顶热键可改；托盘版的动作热键重启后生效",
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(hotkey_row(
+                            p,
+                            state,
+                            cx,
+                            HotkeyField::Show,
+                            "显示 / 隐藏窗口",
+                            &s.shortcuts.show,
+                            "GUI 全局热键，改后重启 winsnap 生效",
+                        ))
+                        .child(hotkey_row(
+                            p,
+                            state,
+                            cx,
+                            HotkeyField::Topmost,
+                            "切换窗口置顶",
+                            &s.shortcuts.topmost,
+                            "与托盘版 Alt+T 同款，改后重启托盘版生效",
+                        ))
+                        .child(hotkey_row(
+                            p,
+                            state,
+                            cx,
+                            HotkeyField::Pause,
+                            "暂停 / 恢复监听",
+                            &s.shortcuts.pause,
+                            "暂停全部动作热键与鼠标监听",
+                        ))
+                        .child(row(
+                            p,
+                            IconName::Maximize,
+                            "Alt+方向键贴边",
+                            "快速贴屏幕四边",
+                            Switch::new("sw-edge")
+                                .checked(s.shortcuts.edge)
+                                .on_change(state.toggle(cx, |st, v| st.set_flag(Flag::Edge, v))),
+                        ))
+                        .child(row(
+                            p,
+                            IconName::LayoutDashboard,
+                            "Alt+小键盘九宫格",
+                            "Alt+小键盘 1-9 定位",
+                            Switch::new("sw-grid")
+                                .checked(s.shortcuts.grid)
+                                .on_change(state.toggle(cx, |st, v| st.set_flag(Flag::Grid, v))),
+                        ))
+                        .child(row(
+                            p,
+                            IconName::Square,
+                            "Alt+滚轮缩放",
+                            "等比缩放前台窗口",
+                            Switch::new("sw-wheel")
+                                .checked(s.shortcuts.wheel)
+                                .on_change(state.toggle(cx, |st, v| st.set_flag(Flag::Wheel, v))),
+                        )),
+                ))
+                .child(section(
+                    p,
+                    IconName::Frame,
                     "摆位",
                     "命令行与摆位动作的默认参数",
                     div().flex().flex_col().child(row(
@@ -362,4 +425,128 @@ fn path_row(path: String, p: &Palette) -> impl IntoElement {
                 .text_color(p.muted)
                 .child(path),
         )
+}
+
+/// 一行可编辑的快捷键：名称 + 说明 + 当前键帽 + 修改
+fn hotkey_row(
+    p: &Palette,
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    field: HotkeyField,
+    name: &str,
+    value: &str,
+    desc: &str,
+) -> impl IntoElement {
+    let editing = matches!(state.hotkey_edit, Some((f, _)) if f == field);
+    div()
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .justify_between()
+                .gap_4()
+                .py_3()
+                .border_b_1()
+                .border_color(Hsla { a: 0.5, ..p.border })
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_3()
+                        .child(icon_box(p, IconName::SquareTerminal))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(div().text_size(px(12.)).child(name.to_string()))
+                                .child(
+                                    div()
+                                        .text_size(px(10.))
+                                        .text_color(p.muted)
+                                        .child(desc.to_string()),
+                                ),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap_2()
+                        .child(keycap(p, value))
+                        .child(widgets::icon_button(
+                            "hk-edit",
+                            IconName::Settings2,
+                            "修改",
+                            false,
+                            p,
+                            state.click_window(cx, move |this, window, cx| {
+                                this.begin_hotkey_edit(field, window, cx)
+                            }),
+                        )),
+                ),
+        )
+        .when(editing, |d| d.child(hotkey_editor(state, cx, p)))
+}
+
+fn hotkey_editor(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    let input = state
+        .hotkey_edit
+        .as_ref()
+        .map(|(_, input)| input.clone())
+        .expect("editor only rendered while editing");
+    div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .pt_2()
+        .child(
+            div()
+                .text_size(px(10.))
+                .text_color(p.muted)
+                .child("示例：Ctrl+Alt+W、Alt+T、`"),
+        )
+        .child(Input::new(&input).appearance(false).bordered(true).h(px(28.)).w_full())
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .justify_end()
+                .gap_2()
+                .child(widgets::icon_button(
+                    "hk-save",
+                    IconName::Check,
+                    "保存",
+                    true,
+                    p,
+                    state.click_ctx(cx, |this, cx| this.save_hotkey_edit(cx)),
+                ))
+                .child(widgets::icon_button(
+                    "hk-cancel",
+                    IconName::Close,
+                    "取消",
+                    false,
+                    p,
+                    state.click(cx, |this, _| this.cancel_hotkey_edit()),
+                )),
+        )
+}
+
+fn keycap(p: &Palette, text: &str) -> impl IntoElement {
+    div()
+        .px_2()
+        .py_1()
+        .rounded(px(5.))
+        .bg(p.panel_alt)
+        .border_1()
+        .border_color(p.border)
+        .font_family("Consolas")
+        .text_size(px(11.))
+        .text_color(p.fg)
+        .child(text.to_string())
 }

@@ -16,6 +16,7 @@ use crate::log::{
 use crate::state::{is_alt_held, is_ctrl_held, HOOK_PAUSED};
 use crate::tray::{CURRENT_MENU, TRAY_WINDOW, WM_TRAY_REFRESH};
 use crate::config as cfg;
+use crate::hotkey_cfg;
 
 /// rdev 事件入口：键盘按下（修饰键追踪、` 暂停开关）、释放、滚轮
 pub fn handle_key_event(event: rdev::Event, modifiers: &Arc<Mutex<HashSet<Key>>>) {
@@ -24,7 +25,7 @@ pub fn handle_key_event(event: rdev::Event, modifiers: &Arc<Mutex<HashSet<Key>>>
             let mut m = modifiers.lock().unwrap();
             m.insert(key);
 
-            if key == Key::BackQuote {
+            if Some(key) == hotkey_cfg::pause_key() {
                 let was_paused = HOOK_PAUSED.swap(!HOOK_PAUSED.load(Ordering::Relaxed), Ordering::Relaxed);
                 if was_paused {
                     println!("\n{} 按键监听 {} - 输入 ` 再次切换",
@@ -76,28 +77,47 @@ fn on_keypress(key: Key, _modifiers: &Arc<Mutex<HashSet<Key>>>) {
         if hwnd.0.is_null() { return; }
 
         if alt && !ctrl {
-            if let Some(num) = key_to_num(key) {
-                if let Some((x, y)) = cfg::pos_by_key(num, hwnd) {
-                    let old = cfg::get_window_rect(hwnd);
-                    // 动画开启时窗口异步移动，最终矩形按目标位置预测（尺寸不变）用于日志
-                    let new = (x, y, x + (old.2 - old.0), y + (old.3 - old.1));
-                    animated_move(hwnd, x, y);
-                    if old != new {
-                        let pn = cfg::get_process_name(hwnd);
-                        let title = cfg::get_window_title(hwnd);
-                        log_change("交互", CLR_INTERACT, &format!("定位-{num}"), CLR_POSITION, hwnd, &pn, &title, old, new);
+            if hotkey_cfg::GRID.load(Ordering::Relaxed) {
+                if let Some(num) = key_to_num(key) {
+                    if let Some((x, y)) = cfg::pos_by_key(num, hwnd) {
+                        let old = cfg::get_window_rect(hwnd);
+                        // 动画开启时窗口异步移动，最终矩形按目标位置预测（尺寸不变）用于日志
+                        let new = (x, y, x + (old.2 - old.0), y + (old.3 - old.1));
+                        animated_move(hwnd, x, y);
+                        if old != new {
+                            let pn = cfg::get_process_name(hwnd);
+                            let title = cfg::get_window_title(hwnd);
+                            log_change("交互", CLR_INTERACT, &format!("定位-{num}"), CLR_POSITION, hwnd, &pn, &title, old, new);
+                        }
                     }
+                    return;
                 }
-                return;
             }
 
-            match key {
-                Key::LeftArrow => snap_to_edge(hwnd, 0),
-                Key::RightArrow => snap_to_edge(hwnd, 1),
-                Key::UpArrow => snap_to_edge(hwnd, 2),
-                Key::DownArrow => snap_to_edge(hwnd, 3),
-                Key::KeyT => toggle_topmost(hwnd),
-                _ => {}
+            if hotkey_cfg::EDGE.load(Ordering::Relaxed) {
+                match key {
+                    Key::LeftArrow => {
+                        snap_to_edge(hwnd, 0);
+                        return;
+                    }
+                    Key::RightArrow => {
+                        snap_to_edge(hwnd, 1);
+                        return;
+                    }
+                    Key::UpArrow => {
+                        snap_to_edge(hwnd, 2);
+                        return;
+                    }
+                    Key::DownArrow => {
+                        snap_to_edge(hwnd, 3);
+                        return;
+                    }
+                    _ => {}
+                }
+            }
+
+            if Some(key) == hotkey_cfg::topmost_key() {
+                toggle_topmost(hwnd);
             }
         }
     }

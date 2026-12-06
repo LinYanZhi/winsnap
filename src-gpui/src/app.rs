@@ -12,7 +12,8 @@ use gpui_kit::*;
 use winsnap_core::layouts::{Layout, LayoutStore, Zone};
 use winsnap_core::paths;
 use winsnap_core::settings::Settings;
-use winsnap_core::{ops, win32, windows};
+use winsnap_core::shortcuts::Hotkey;
+use winsnap_core::{hotkey_win, ops, win32, windows};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Page {
@@ -89,6 +90,8 @@ pub struct AppState {
     pub search: Entity<InputState>,
     /// 当前搜索词（小写比较）
     pub query: String,
+    /// 正在编辑的快捷键（字段 + 输入框）
+    pub hotkey_edit: Option<(HotkeyField, Entity<InputState>)>,
     _search_sub: Subscription,
     pub rows: Vec<WindowRow>,
     pub selected: Option<isize>,
@@ -115,6 +118,7 @@ impl AppState {
             page_from: start_page.index() as f32,
             search,
             query: String::new(),
+            hotkey_edit: None,
             _search_sub: sub,
             icons: HashMap::new(),
             logo: Arc::new(Image::from_bytes(
@@ -158,6 +162,20 @@ impl AppState {
             })
             .detach();
         }
+
+        // 注册「显示 / 隐藏窗口」全局热键（等窗口创建出来再注册）
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(900)).await;
+            let _ = this.update(cx, |this, _cx| {
+                if let Some(win) = windows::own() {
+                    let spec = this.settings.shortcuts.show.clone();
+                    if hotkey_win::spawn_show_hide(win.hwnd, &spec) {
+                        this.status = format!("显示/隐藏热键：{spec}");
+                    }
+                }
+            });
+        })
+        .detach();
 
         state
     }
@@ -286,8 +304,7 @@ impl AppState {
     }
 
     /// 把 winsnap 自己的窗口设为置顶 / 取消置顶。
-    pub fn apply_own_topmost(&mut self, on: bool) {
-        match windows::own() {
+    pub fn apply_own_topmost(&mut self, on: bool) {        match windows::own() {
             Some(win) => {
                 let actual = ops::set_topmost_hwnd(win.hwnd, on);
                 self.status = format!("窗口置顶：{}", if actual { "开" } else { "关" });
@@ -304,6 +321,9 @@ impl AppState {
             Flag::GuiOnTop => self.settings.gui_on_top = value,
             Flag::AutoRefresh => self.settings.auto_refresh = value,
             Flag::ShowMinimized => self.settings.show_minimized = value,
+            Flag::Edge => self.settings.shortcuts.edge = value,
+            Flag::Grid => self.settings.shortcuts.grid = value,
+            Flag::Wheel => self.settings.shortcuts.wheel = value,
         }
         self.save_settings();
         match key {
@@ -368,6 +388,52 @@ impl AppState {
             }
             Err(e) => self.status = format!("恢复默认失败：{e}"),
         }
+    }
+
+    // ── 快捷键 ──────────────────────────────────────
+
+    pub fn begin_hotkey_edit(
+        &mut self,
+        field: HotkeyField,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let current = match field {
+            HotkeyField::Show => self.settings.shortcuts.show.clone(),
+            HotkeyField::Topmost => self.settings.shortcuts.topmost.clone(),
+            HotkeyField::Pause => self.settings.shortcuts.pause.clone(),
+        };
+        let input = cx.new(|cx| InputState::new(window, cx).default_value(current));
+        input.update(cx, |state, cx| state.focus(window, cx));
+        self.hotkey_edit = Some((field, input));
+    }
+
+    pub fn cancel_hotkey_edit(&mut self) {
+        self.hotkey_edit = None;
+    }
+
+    pub fn save_hotkey_edit(&mut self, cx: &mut Context<Self>) {
+        let Some((field, input)) = self.hotkey_edit.clone() else {
+            return;
+        };
+        let raw = input.read(cx).value().trim().to_string();
+        let Some(hk) = Hotkey::parse(&raw) else {
+            self.status = format!("无法识别快捷键：{raw}");
+            return;
+        };
+        if field == HotkeyField::Show && !hk.has_modifier() {
+            self.status = "显示/隐藏热键必须带修饰键（如 Ctrl+Alt+W）".to_string();
+            return;
+        }
+        let display = hk.display();
+        match field {
+            HotkeyField::Show => self.settings.shortcuts.show = display.clone(),
+            HotkeyField::Topmost => self.settings.shortcuts.topmost = display.clone(),
+            HotkeyField::Pause => self.settings.shortcuts.pause = display.clone(),
+        }
+        self.hotkey_edit = None;
+        self.save_settings();
+        self.status = format!("{display} 已保存（重启对应进程后生效）");
     }
 
     /// 点击回调（需要 `&mut Context`，比如保存设置后要重读文件）
@@ -436,6 +502,16 @@ pub enum Flag {
     GuiOnTop,
     AutoRefresh,
     ShowMinimized,
+    Edge,
+    Grid,
+    Wheel,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum HotkeyField {
+    Show,
+    Topmost,
+    Pause,
 }
 
 fn truncate(s: &str, max_chars: usize) -> String {

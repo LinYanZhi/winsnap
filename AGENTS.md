@@ -30,6 +30,14 @@ winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件�
 - 默认目录 `%APPDATA%\winsnap\`；自定义数据目录记在固定位置的 `paths.json`
   （`winsnap-core::paths`），不要把路径写进注册表。
 
+## 快捷键
+
+- 定义在 `winsnap-core::shortcuts`：设置里存可读字符串（`Alt+T`、`Ctrl+Alt+W`、`` ` ``），
+  `Hotkey::parse` 统一归一，`vk_code` 给 GUI 的 RegisterHotKey，托盘用 `rdev_name` 映射 rdev::Key。
+- 托盘版在启动时读一次（`src/hotkey_cfg.rs`）；GUI 的显示/隐藏热键也在启动时注册一次。
+  改完提示用户「重启对应进程生效」，不要假装热更新。
+- 方向键/九宫格/滚轮只做开关键，不做任意重绑；新增可改键时同步 README 与设置页。
+
 ## 不要随手动的行为
 
 - 吸附手感（`SNAP_THRESHOLD = 7` / `SNAP_ESCAPE = 30`）、`windows::find` 的窗口挑选规则、

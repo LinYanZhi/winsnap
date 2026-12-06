@@ -22,6 +22,7 @@ mod autostart;
 mod cmd;
 mod config;
 mod keyboard;
+mod hotkey_cfg;
 mod log;
 mod single;
 mod snap;
@@ -155,6 +156,7 @@ fn main() {
 
     // 恢复上次保存的开关（settings.json 缺失/损坏时回落到默认值）
     let saved = winsnap_core::settings::Settings::load();
+    hotkey_cfg::configure(&saved.shortcuts);
     anim::ANIMATE_ENABLED.store(saved.animate, Ordering::Relaxed);
     snap::SNAP_SCREEN_ENABLED.store(saved.snap_screen, Ordering::Relaxed);
     snap::SNAP_WINDOW_ENABLED.store(saved.snap_window, Ordering::Relaxed);

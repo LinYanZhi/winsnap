@@ -9,6 +9,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::shortcuts::Shortcuts;
+
 /// 与工作区边缘的默认间距（像素）。
 pub const DEFAULT_GAP: i32 = 8;
 
@@ -36,6 +38,9 @@ pub struct Settings {
     /// 列表里显示最小化窗口
     #[serde(skip_serializing_if = "is_false")]
     pub show_minimized: bool,
+    /// 快捷键（显示/隐藏、置顶、暂停，以及方向键/九宫格/滚轮开关）
+    #[serde(skip_serializing_if = "Shortcuts::is_default")]
+    pub shortcuts: Shortcuts,
 }
 
 impl Default for Settings {
@@ -48,6 +53,7 @@ impl Default for Settings {
             gui_on_top: false,
             auto_refresh: true,
             show_minimized: false,
+            shortcuts: Shortcuts::default(),
         }
     }
 }
