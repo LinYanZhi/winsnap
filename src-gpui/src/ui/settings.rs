@@ -139,8 +139,8 @@ fn nav(state: &AppState, cx: &mut Context<AppState>, p: &Palette, tab: usize) ->
         .w(px(200.))
         .flex_shrink_0()
         .h_full()
-        .py_2()
-        .px_2()
+        .py_3()
+        .px(px(16.))
         .border_r_1()
         .border_color(p.border);
     for (i, (label, icon)) in TABS.iter().enumerate() {
