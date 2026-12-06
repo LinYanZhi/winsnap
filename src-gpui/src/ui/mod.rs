@@ -384,11 +384,10 @@ fn tab_bar(
         .flex()
         .flex_row()
         .items_center()
-        .px_3()
-        .h(px(32.))
-        .border_b_1()
-        .border_color(p.border);
-
+        .pl(px(12.))
+        .pr(px(12.))
+        .h(px(38.))
+        .w_full();
     for (i, page) in Page::ALL.iter().copied().enumerate() {
         let active = current == page;
         bar = bar.child(
