@@ -47,6 +47,9 @@ pub struct Settings {
     /// 界面字号百分比（100 = 默认）
     #[serde(skip_serializing_if = "is_hundred")]
     pub font_scale_percent: u32,
+    /// 标签指示条占内容宽度的百分比（默认 75）
+    #[serde(skip_serializing_if = "is_75")]
+    pub tab_indicator_percent: u32,
     /// 窗口表列宽（应用 / 位置 / 尺寸，像素）
     #[serde(skip_serializing_if = "is_200")]
     pub col_app: u32,
@@ -93,6 +96,10 @@ fn is_780(v: &i32) -> bool {
     *v == 780
 }
 
+fn is_75(v: &u32) -> bool {
+    *v == 75
+}
+
 fn is_hundred(v: &u32) -> bool {
     *v == 100
 }
@@ -130,6 +137,7 @@ impl Default for Settings {
             shortcuts: Shortcuts::default(),
             theme: "system".to_string(),
             font_scale_percent: 100,
+            tab_indicator_percent: 75,
             col_app: 200,
             col_pos: 100,
             col_size: 92,

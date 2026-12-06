@@ -240,6 +240,18 @@ fn appearance(
                     state.click(cx, |st, _| st.bump_font_scale(10)),
                     p,
                 ),
+            ))
+            .child(row(
+                p,
+                IconName::LayoutDashboard,
+                "标签指示条",
+                "标签下方指示条占内容宽度的百分比（40–100）",
+                widgets::stepper(
+                    s.tab_indicator_percent as i32,
+                    state.click(cx, |st, _| st.bump_tab_indicator(-5)),
+                    state.click(cx, |st, _| st.bump_tab_indicator(5)),
+                    p,
+                ),
             )),
     )
 }

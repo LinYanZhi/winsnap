@@ -846,6 +846,14 @@ impl AppState {
         self.col_drag = None;
     }
 
+    /// 调整标签指示条宽度百分比（40–100，步进 5）。
+    pub fn bump_tab_indicator(&mut self, delta: i32) {
+        let next = (self.settings.tab_indicator_percent as i32 + delta).clamp(40, 100) as u32;
+        self.settings.tab_indicator_percent = next;
+        self.save_settings();
+        self.status = format!("标签指示条：{next}%");
+    }
+
     /// 调整界面字号（90%–160%，步进 10%）。
     pub fn bump_font_scale(&mut self, delta: i32) {
         let next = (self.settings.font_scale_percent as i32 + delta).clamp(90, 160) as u32;

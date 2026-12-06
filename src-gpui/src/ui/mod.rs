@@ -418,11 +418,12 @@ fn tab_bar(
         );
     }
 
-    // 指示条：内容宽度的 80%，居中，250 ms ease_move 滑动
+    // 指示条：内容宽度 × 用户百分比，居中，250 ms ease_move 滑动
+    let pct = state.settings.tab_indicator_percent as f32 / 100.0;
     let from_content = (widths[from_idx] - 24.0).max(20.0);
     let to_content = (widths[to_idx] - 24.0).max(20.0);
-    let from_w = (from_content * 0.8).max(16.0);
-    let to_w = (to_content * 0.8).max(16.0);
+    let from_w = (from_content * pct).max(16.0);
+    let to_w = (to_content * pct).max(16.0);
     let from_left = TAB_PAD + offsets[from_idx] + 12.0 + (from_content - from_w) / 2.0;
     let to_left = TAB_PAD + offsets[to_idx] + 12.0 + (to_content - to_w) / 2.0;
     let indicator = div()
