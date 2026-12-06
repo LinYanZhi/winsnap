@@ -116,6 +116,8 @@ pub struct AppState {
     pub hotkey_edit: Option<(HotkeyField, Entity<InputState>)>,
     _search_sub: Subscription,
     pub rows: Vec<WindowRow>,
+    /// 完整的 pid → 父 pid 快照（进程树要跨过没有窗口的中间父进程）
+    pub proc_parents: std::collections::HashMap<u32, u32>,
     pub selected: Option<isize>,
     pub settings: Settings,
     pub layouts: Vec<Layout>,
@@ -200,6 +202,47 @@ fn is_system_app(app: &str) -> bool {
     SYSTEM.iter().any(|s| s.eq_ignore_ascii_case(app))
 }
 
+/// 沿父进程链向上找最近的、自己有可见窗口的祖先；中间没有窗口的进程会被跳过。
+fn nearest_windowed_ancestor(
+    pid: u32,
+    parents: &std::collections::HashMap<u32, u32>,
+    windowed: &std::collections::HashSet<u32>,
+) -> Option<u32> {
+    let mut current = *parents.get(&pid)?;
+    let mut seen = std::collections::HashSet::new();
+    while current != 0 && current != pid && seen.insert(current) {
+        if windowed.contains(&current) {
+            return Some(current);
+        }
+        current = *parents.get(&current)?;
+    }
+    None
+}
+
+/// 深度优先展开一个进程节点：先该进程的窗口，再子进程。
+fn walk_tree(
+    pid: u32,
+    depth: u8,
+    by_pid: &std::collections::HashMap<u32, Vec<WindowRow>>,
+    children: &std::collections::HashMap<u32, Vec<u32>>,
+    out: &mut Vec<(u8, WindowRow)>,
+    seen: &mut std::collections::HashSet<u32>,
+) {
+    if !seen.insert(pid) {
+        return;
+    }
+    if let Some(rows) = by_pid.get(&pid) {
+        for row in rows {
+            out.push((depth, row.clone()));
+        }
+    }
+    if let Some(kids) = children.get(&pid) {
+        for kid in kids {
+            walk_tree(*kid, depth.saturating_add(1), by_pid, children, out, seen);
+        }
+    }
+}
+
 impl AppState {
     pub fn new(window: &mut Window, cx: &mut Context<Self>, start_page: Page) -> Self {
         let scale = std::env::args()
@@ -234,6 +277,7 @@ impl AppState {
             )),
             path_edit: None,
             rows: Vec::new(),
+            proc_parents: std::collections::HashMap::new(),
             selected: None,
             settings: saved.clone(),
             layouts: LayoutStore::load().effective(),
@@ -329,6 +373,7 @@ impl AppState {
 
     fn reload_windows(&mut self) {
         let show_minimized = self.settings.show_minimized;
+        let parents = winsnap_core::windows::parent_pids();
         let mut rows = Vec::new();
         for w in windows::list() {
             if w.title.is_empty() {
@@ -376,6 +421,7 @@ impl AppState {
             }
         }
         self.rows = rows;
+        self.proc_parents = parents;
 
     }
 
@@ -419,6 +465,40 @@ impl AppState {
             match out.iter_mut().find(|(app, _, _)| app == &row.app) {
                 Some((_, rows, _)) => rows.push(row.clone()),
                 None => out.push((row.app.clone(), vec![row.clone()], self.collapsed.contains(&row.app))),
+            }
+        }
+        out
+    }
+
+    /// 按父进程关系展开成树：(缩进深度, 行)。同一进程的多个窗口在其子进程之前。
+    pub fn tree_rows(&self) -> Vec<(u8, WindowRow)> {
+        use std::collections::{HashMap, HashSet};
+        let mut by_pid: HashMap<u32, Vec<WindowRow>> = HashMap::new();
+        let mut order: Vec<u32> = Vec::new();
+        for row in self.filtered_rows() {
+            if !by_pid.contains_key(&row.pid) {
+                order.push(row.pid);
+            }
+            by_pid.entry(row.pid).or_default().push(row.clone());
+        }
+        let pids: HashSet<u32> = by_pid.keys().copied().collect();
+        let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+        let mut roots = Vec::new();
+        for pid in &order {
+            match nearest_windowed_ancestor(*pid, &self.proc_parents, &pids) {
+                Some(parent) => children.entry(parent).or_default().push(*pid),
+                None => roots.push(*pid),
+            }
+        }
+        let mut out = Vec::new();
+        let mut seen = HashSet::new();
+        for root in roots {
+            walk_tree(root, 0, &by_pid, &children, &mut out, &mut seen);
+        }
+        // 父进程互相指向（pid 复用/异常链）时至少要显示出来
+        for pid in order {
+            if !seen.contains(&pid) {
+                walk_tree(pid, 0, &by_pid, &children, &mut out, &mut seen);
             }
         }
         out

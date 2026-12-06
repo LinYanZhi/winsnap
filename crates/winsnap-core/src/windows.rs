@@ -75,6 +75,38 @@ pub fn list() -> Vec<WindowInfo> {
     ACC.with(|acc| (*acc.borrow()).clone())
 }
 
+/// 进程表：pid → 父 pid（GUI 的「按进程树」用一次快照，不逐行查）。
+pub fn parent_pids() -> std::collections::HashMap<u32, u32> {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Diagnostics::ToolHelp::{
+        CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W,
+        TH32CS_SNAPPROCESS,
+    };
+
+    let mut map = std::collections::HashMap::new();
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else {
+            return map;
+        };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        if Process32FirstW(snapshot, &mut entry).is_ok() {
+            loop {
+                if entry.th32ProcessID != 0 {
+                    map.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+                }
+                if Process32NextW(snapshot, &mut entry).is_err() {
+                    break;
+                }
+            }
+        }
+        let _ = CloseHandle(snapshot);
+    }
+    map
+}
+
 /// 有标题且尺寸有意义的窗口（排除浏览器「还原页面」之类的占位页）。
 fn meaningful(w: &WindowInfo) -> bool {
     w.w > 100

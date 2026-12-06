@@ -2,6 +2,7 @@
 
 use super::widgets::{self, Palette};
 use crate::app::{AppState, WindowRow};
+use gpui_kit::assets::IconName as AssetIcon;
 use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -125,14 +126,9 @@ fn table(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll();
-    // 分组 / 树：组头常驻（折叠只收起子行）；列表：平铺
+    // 0 按应用分组 / 1 进程树 / 2 平铺列表
     match state.view_mode {
-        1 => {
-            for row in state.filtered_rows() {
-                list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
-            }
-        }
-        _ => {
+        0 => {
             for (app, group_rows, collapsed) in state.groups() {
                 let color = widgets::app_color(&app);
                 list = list.child(group_header(
@@ -146,9 +142,19 @@ fn table(
                 ));
                 if !collapsed {
                     for row in &group_rows {
-                        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
+                        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd), 0));
                     }
                 }
+            }
+        }
+        1 => {
+            for (depth, row) in state.tree_rows() {
+                list = list.child(row_el(state, cx, p, &row, selected == Some(row.hwnd), depth));
+            }
+        }
+        _ => {
+            for row in state.filtered_rows() {
+                list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd), 0));
             }
         }
     }
@@ -173,6 +179,7 @@ fn row_el(
     p: &Palette,
     row: &WindowRow,
     is_selected: bool,
+    depth: u8,
 ) -> impl IntoElement {
     let hwnd = row.hwnd;
     div()
@@ -181,7 +188,8 @@ fn row_el(
         .flex_row()
         .items_center()
         .gap_3()
-        .px(px(10.))
+        .pl(px(10. + f32::from(depth) * 14.))
+        .pr(px(10.))
         .h(px(30.))
         .flex_shrink_0()
         .cursor_pointer()
@@ -206,6 +214,19 @@ fn row_el(
                 cx.notify();
             }),
         )
+        // 进程树的层级引导（每深一层缩进 14）
+        .when(depth > 0, |d| {
+            d.child(
+                div()
+                    .w(px(12.))
+                    .h(px(12.))
+                    .flex_shrink_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(Icon::new(AssetIcon::CornerDownRight).size(px(12.)).text_color(p.faint)),
+            )
+        })
         .child(
             div()
                 .flex()
