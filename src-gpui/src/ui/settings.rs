@@ -68,7 +68,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .gap_1()
                 .child(
                     div()
-                        .text_lg()
+                        .text_size(px(widgets::fs(widgets::FONT_METRIC)))
                         .font_weight(FontWeight::MEDIUM)
                         .child("设置"),
                 )
@@ -393,9 +393,10 @@ fn section(
     div()
         .flex()
         .flex_col()
-        .gap_1()
-        .p_3()
-        .rounded(px(widgets::RADIUS_CARD))
+        .gap_2()
+        .px_4()
+        .py_3()
+        .rounded(px(6.))
         .bg(p.panel)
         .border_1()
         .border_color(p.border)
@@ -435,7 +436,8 @@ fn row(
         .items_center()
         .justify_between()
         .gap_4()
-        .py_3()
+        .min_h(px(42.))
+        .py_2()
         .border_b_1()
         .border_color(Hsla { a: 0.5, ..p.border })
         .child(
@@ -443,7 +445,9 @@ fn row(
                 .flex()
                 .flex_row()
                 .items_center()
-                .gap_3()
+                .gap_4()
+                .flex_1()
+                .min_w_0()
                 .child(icon_box(p, icon))
                 .child(
                     div()
@@ -459,15 +463,13 @@ fn row(
 
 fn icon_box(p: &Palette, icon: IconName) -> impl IntoElement {
     div()
-        .w(px(28.))
-        .h(px(28.))
+        .w(px(20.))
+        .h(px(20.))
         .flex_shrink_0()
-        .rounded(px(7.))
-        .bg(p.accent_soft)
         .flex()
         .items_center()
         .justify_center()
-        .child(Icon::new(icon).size(px(16.)).text_color(p.primary))
+        .child(Icon::new(icon).size(px(20.)).text_color(p.muted))
 }
 
 fn path_row(path: String, p: &Palette) -> impl IntoElement {
