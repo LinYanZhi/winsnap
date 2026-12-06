@@ -6,6 +6,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod app;
+mod assets;
 mod ui;
 
 use app::AppState;
@@ -15,7 +16,7 @@ use gpui_kit::*;
 fn main() {
     // 图标资源必须显式注册，否则 Icon 渲染为空白（gpui-kit 不会自动挂载）
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(assets::AppAssets)
         .run(|cx| {
         gpui_kit::init(cx);
         Theme::change(ThemeMode::Dark, None, cx);

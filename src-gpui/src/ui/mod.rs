@@ -101,8 +101,7 @@ fn title_bar(
                 .child(overview("置顶", pinned, p.warning, p))
                 .child(overview("最小化", minimized, p.success, p)),
         )
-        // Argus 式「钉住」按钮 + 重读配置
-        .child(pin_button(state, cx, p))
+        // 重读配置 + Argus 式「钉住」按钮（图钉在最右，贴近系统窗口按钮）
         .child(
             div()
                 .id("titlebar-reload")
@@ -117,13 +116,16 @@ fn title_bar(
                 .on_click(state.click(cx, |this, _| this.refresh_config()))
                 .child(Icon::new(IconName::RefreshCw).size(px(15.)).text_color(p.muted)),
         )
+        .child(pin_button(state, cx, p))
         // 右侧留给系统窗口按钮
         .child(div().w(px(132.)).flex_shrink_0())
 }
 
 fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    use gpui_kit::assets::IconName as AssetIcon;
     let on = state.settings.gui_on_top;
-    let icon = if on { IconName::StarFill } else { IconName::Star };
+    // Argus 的图钉：置顶时实心高亮，取消时灰色（资源见 src/assets.rs）
+    let icon = if on { AssetIcon::Pin } else { AssetIcon::PinOff };
     div()
         .id("titlebar-pin")
         .flex()
