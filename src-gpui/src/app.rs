@@ -136,6 +136,8 @@ pub struct AppState {
 
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
+    /// 设置页当前分类
+    pub settings_tab: usize,
     /// 关闭确认对话框是否打开
     pub close_ask: bool,
     /// 对话框里「记住选择」
@@ -214,6 +216,7 @@ impl AppState {
             },
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
+            settings_tab: 0,
             close_ask: false,
             close_remember: false,
             drawing: false,
