@@ -7,6 +7,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, ReleaseCapture, VK_MENU};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, GetWindowRect, HTCAPTION, MSG, MSLLHOOKSTRUCT,
@@ -53,15 +54,17 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         match wparam.0 as u32 {
             WM_LBUTTONDOWN => {
                 if let Some(hwnd) = root_under(x, y) {
-                    start_native(hwnd, None);
+                    log(&format!("down x={x} y={y} hwnd={hwnd}"));
+                    start_native(hwnd, None, x, y);
                     return LRESULT(1);
                 }
+                log(&format!("down no-window x={x} y={y}"));
             }
             WM_RBUTTONDOWN => {
                 if let Some(hwnd) = root_under(x, y) {
                     let (l, t, r, b) = win32::get_window_rect(HWND(hwnd as *mut _));
                     let ht = win32::resize_direction(x, y, l, t, r, b);
-                    start_native(hwnd, Some(ht));
+                    start_native(hwnd, Some(ht), x, y);
                     return LRESULT(1);
                 }
             }
@@ -73,6 +76,19 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
 
 fn alt_down() -> bool {
     unsafe { (GetAsyncKeyState(VK_MENU.0 as i32) as u16 & 0x8000) != 0 }
+}
+
+/// 调试日志：总是写 %TEMP%\winsnap-drag.log（每行一条，便于复现后定位）。
+fn log(msg: &str) {
+    let Some(dir) = std::env::var_os("TEMP") else {
+        return;
+    };
+    let mut p = std::path::PathBuf::from(dir);
+    p.push("winsnap-drag.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+        use std::io::Write;
+        let _ = writeln!(f, "{msg}");
+    }
 }
 
 /// 光标下最外层的可见窗口。
@@ -92,16 +108,15 @@ fn root_under(x: i32, y: i32) -> Option<isize> {
 }
 
 /// 交给窗口自己的移动/缩放循环处理（系统会负责跟手、吸附、最大化还原）。
-fn start_native(hwnd: isize, resize: Option<u32>) {
+fn start_native(hwnd: isize, resize: Option<u32>, x: i32, y: i32) {
     std::thread::spawn(move || unsafe {
         let h = HWND(hwnd as *mut _);
         let _ = ReleaseCapture();
         let hit = resize.unwrap_or(HTCAPTION as u32);
-        SendMessageW(
-            h,
-            WM_NCLBUTTONDOWN,
-            WPARAM(hit as usize),
-            LPARAM(0),
-        );
+        // lParam 必须是按下的屏幕坐标，否则原生移动会把抓取点当成 (0,0)
+        let lp = LPARAM(((y as isize & 0xFFFF) << 16) | (x as isize & 0xFFFF));
+        log(&format!("native hit={hit} x={x} y={y}"));
+        let _ = SendMessageW(h, WM_NCLBUTTONDOWN, WPARAM(hit as usize), lp);
+        log("native posted");
     });
 }
