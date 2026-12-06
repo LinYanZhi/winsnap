@@ -156,6 +156,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
 
 unsafe fn show_menu(hwnd: HWND) {
     unsafe {
+        // 原生菜单跟随 winsnap 的深浅色主题
+        crate::win_theme::apply(crate::win_theme::mode_of(
+            &crate::settings::Settings::load().theme,
+        ));
         let Ok(menu) = CreatePopupMenu() else {
             return;
         };

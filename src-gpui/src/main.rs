@@ -28,6 +28,8 @@ fn main() {
                 .and_then(|i| std::env::args().nth(i + 1))
                 .unwrap_or_else(|| saved.theme.clone());
             theme_setup::apply(cx, theme_setup::is_dark(&theme_setting));
+            // 托盘菜单是原生菜单，跟着同一份主题走
+            winsnap_core::win_theme::apply(winsnap_core::win_theme::mode_of(&theme_setting));
 
             // 键盘交互（对齐 Argus：Ctrl+Tab 切页、Ctrl+1-3、Ctrl+F 搜索、方向键、Enter）
             cx.bind_keys([

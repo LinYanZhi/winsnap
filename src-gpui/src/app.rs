@@ -754,6 +754,7 @@ impl AppState {
         self.settings.theme = value.to_string();
         self.save_settings();
         crate::theme_setup::apply(cx, crate::theme_setup::is_dark(value));
+        winsnap_core::win_theme::apply(winsnap_core::win_theme::mode_of(value));
         self.status = format!(
             "主题：{}",
             match value {
