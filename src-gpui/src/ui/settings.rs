@@ -25,7 +25,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
             .pt_2()
             .child(
                 div()
-                    .text_size(px(10.))
+                    .text_size(px(widgets::FONT_SMALL))
                     .text_color(p.muted)
                     .child("输入新路径后保存；现有的 settings.json / layouts.json 会复制过去"),
             )
@@ -69,12 +69,12 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .child(
                     div()
                         .text_lg()
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .font_weight(FontWeight::MEDIUM)
                         .child("设置"),
                 )
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(widgets::FONT_SMALL))
                         .text_color(p.muted)
                         .child("与托盘版共用同一份 settings.json，改动立即生效"),
                 ),
@@ -272,11 +272,11 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                                                 .flex()
                                                 .flex_col()
                                                 .gap_1()
-                                                .child(div().text_size(px(12.)).child("数据目录"))
+                                                .child(div().text_size(px(widgets::FONT_BASE)).child("数据目录"))
                                                 .child(
                                                     div()
                                                         .font_family("Consolas")
-                                                        .text_size(px(10.))
+                                                        .text_size(px(widgets::FONT_SMALL))
                                                         .text_color(p.muted)
                                                         .child(data_dir),
                                                 ),
@@ -314,7 +314,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
         )
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(widgets::FONT_SMALL))
                 .text_color(p.muted)
                 .child(format!("{status}  ·  v{}", env!("CARGO_PKG_VERSION"))),
         )
@@ -332,7 +332,7 @@ fn section(
         .flex_col()
         .gap_1()
         .p_3()
-        .rounded(px(12.))
+        .rounded(px(widgets::RADIUS_CARD))
         .bg(p.panel)
         .border_1()
         .border_color(p.border)
@@ -349,11 +349,11 @@ fn section(
                         .flex_col()
                         .child(
                             div()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(widgets::FONT_BASE))
+                                .font_weight(FontWeight::MEDIUM)
                                 .child(title.to_string()),
                         )
-                        .child(div().text_size(px(10.)).text_color(p.muted).child(desc.to_string())),
+                        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.muted).child(desc.to_string())),
                 ),
         )
         .child(body)
@@ -387,8 +387,8 @@ fn row(
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .child(div().text_size(px(12.)).child(name.to_string()))
-                        .child(div().text_size(px(10.)).text_color(p.muted).child(desc.to_string())),
+                        .child(div().text_size(px(widgets::FONT_BASE)).child(name.to_string()))
+                        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.muted).child(desc.to_string())),
                 ),
         )
         .child(control)
@@ -396,15 +396,15 @@ fn row(
 
 fn icon_box(p: &Palette, icon: IconName) -> impl IntoElement {
     div()
-        .w(px(26.))
-        .h(px(26.))
+        .w(px(28.))
+        .h(px(28.))
         .flex_shrink_0()
         .rounded(px(7.))
         .bg(p.accent_soft)
         .flex()
         .items_center()
         .justify_center()
-        .child(Icon::new(icon).size(px(13.)).text_color(p.primary))
+        .child(Icon::new(icon).size(px(16.)).text_color(p.primary))
 }
 
 fn path_row(path: String, p: &Palette) -> impl IntoElement {
@@ -421,7 +421,7 @@ fn path_row(path: String, p: &Palette) -> impl IntoElement {
         .child(
             div()
                 .font_family("Consolas")
-                .text_size(px(10.))
+                .text_size(px(widgets::FONT_SMALL))
                 .text_color(p.muted)
                 .child(path),
         )
@@ -463,10 +463,10 @@ fn hotkey_row(
                                 .flex()
                                 .flex_col()
                                 .gap_1()
-                                .child(div().text_size(px(12.)).child(name.to_string()))
+                                .child(div().text_size(px(widgets::FONT_BASE)).child(name.to_string()))
                                 .child(
                                     div()
-                                        .text_size(px(10.))
+                                        .text_size(px(widgets::FONT_SMALL))
                                         .text_color(p.muted)
                                         .child(desc.to_string()),
                                 ),
@@ -507,7 +507,7 @@ fn hotkey_editor(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> i
         .pt_2()
         .child(
             div()
-                .text_size(px(10.))
+                .text_size(px(widgets::FONT_SMALL))
                 .text_color(p.muted)
                 .child("示例：Ctrl+Alt+W、Alt+T、`"),
         )
@@ -546,7 +546,7 @@ fn keycap(p: &Palette, text: &str) -> impl IntoElement {
         .border_1()
         .border_color(p.border)
         .font_family("Consolas")
-        .text_size(px(11.))
+        .text_size(px(widgets::FONT_SMALL))
         .text_color(p.fg)
         .child(text.to_string())
 }

@@ -1,47 +1,88 @@
-//! 界面公共件：调色板、卡片、图标按钮、应用徽标、状态点。
+//! 界面公共件：Argus 深色令牌、卡片、图标按钮、应用徽标、状态点。
+//!
+//! 数值来源固定为 `docs/argus-ui-reference.md`：字号 11/12/13/14/20，圆角 8/4，
+//! 底色 #202020，卡片 #282828，强调 #4cc2ff。
 
 use gpui_kit::component::{ActiveTheme, Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
 
-/// 从主题拷出的颜色（Hsla 是 Copy，拷出来后就不必再借 `cx`）。
+/// 字号（Argus 阶梯）
+pub const FONT_TINY: f32 = 11.;
+pub const FONT_SMALL: f32 = 12.;
+pub const FONT_BASE: f32 = 13.;
+pub const FONT_TITLE: f32 = 14.;
+pub const FONT_METRIC: f32 = 20.;
+
+/// 圆角（Argus：卡片 8 / 控件 4 / 指示条 2）
+pub const RADIUS_CARD: f32 = 8.;
+pub const RADIUS_CONTROL: f32 = 4.;
+
+/// Argus 深色令牌（`resources/theme.json` 的 dark 段）
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub bg: Hsla,
-    pub fg: Hsla,
-    pub muted: Hsla,
-    pub border: Hsla,
     pub panel: Hsla,
     pub panel_alt: Hsla,
+    pub control: Hsla,
+    pub hover: Hsla,
+    pub press: Hsla,
+    pub border: Hsla,
+    pub border_strong: Hsla,
+    pub fg: Hsla,
+    pub muted: Hsla,
+    pub faint: Hsla,
     pub primary: Hsla,
     pub accent: Hsla,
     pub accent_soft: Hsla,
+    pub accent_faint: Hsla,
+    pub on_accent: Hsla,
+    pub danger: Hsla,
+    pub on_danger: Hsla,
+    pub window_red: Hsla,
     pub success: Hsla,
     pub warning: Hsla,
-    pub danger: Hsla,
     pub transparent: Hsla,
 }
 
 impl Palette {
     pub fn of(cx: &App) -> Self {
-        let t = cx.theme();
-        let primary = t.primary;
+        let primary: Hsla = rgb(0x4cc2ff).into();
+        let _ = cx.theme(); // 组件（Switch/Input）仍用主题；我们的令牌单独定义
         Self {
-            bg: t.background,
-            fg: t.foreground,
-            muted: t.muted_foreground,
-            border: t.border,
-            panel: t.sidebar,
-            panel_alt: t.title_bar,
+            bg: rgb(0x202020).into(),
+            panel: rgb(0x282828).into(),
+            panel_alt: rgb(0x353535).into(),
+            control: rgb(0x2d2d2d).into(),
+            hover: rgb(0x2a2a2a).into(),
+            press: rgb(0x272727).into(),
+            border: rgb(0x303030).into(),
+            border_strong: rgb(0x3b3b3b).into(),
+            fg: rgb(0xf1f2f6).into(),
+            muted: rgb(0xa9adbb).into(),
+            faint: rgb(0x6f7384).into(),
             primary,
-            accent: t.accent,
-            accent_soft: Hsla { a: 0.14, ..primary },
-            success: t.success,
-            warning: t.warning,
-            danger: t.danger,
-            transparent: t.transparent,
+            accent: rgb(0x2a2a2a).into(),
+            accent_soft: Hsla { a: 0.15, ..primary },
+            accent_faint: Hsla { a: 0.30, ..primary },
+            on_accent: rgb(0x00213b).into(),
+            danger: rgb(0xff6a5c).into(),
+            on_danger: rgb(0x2a0400).into(),
+            window_red: rgb(0xc42b1c).into(),
+            success: rgb(0x4fd18b).into(),
+            warning: rgb(0xf4b446).into(),
+            transparent: Hsla { a: 0.0, ..rgb(0xffffff).into() },
         }
     }
+}
+
+/// 面板容器：圆角 8 + 1 px stroke
+pub fn panel(p: &Palette) -> Div {
+    div()
+        .rounded(px(RADIUS_CARD))
+        .bg(p.panel)
+        .border_1()
+        .border_color(p.border)
 }
 
 /// 小圆点（指标卡左侧的状态色）
@@ -49,17 +90,18 @@ pub fn dot(color: Hsla) -> impl IntoElement {
     div().w(px(7.)).h(px(7.)).rounded_full().bg(color)
 }
 
-/// 胶囊标签
+/// 胶囊标签（Argus tag：11 px / 500 / 语义色）
 pub fn chip(text: impl Into<String>, color: Hsla, p: &Palette) -> impl IntoElement {
     div()
         .px_2()
         .py_1()
-        .rounded(px(6.))
-        .bg(Hsla { a: 0.12, ..color })
-        .text_xs()
+        .rounded_full()
+        .bg(Hsla { a: 0.16, ..color })
+        .text_size(px(FONT_TINY))
+        .font_weight(FontWeight::MEDIUM)
         .text_color(color)
         .border_1()
-        .border_color(Hsla { a: 0.25, ..p.primary })
+        .border_color(Hsla { a: 0.25, ..p.transparent })
         .child(text.into())
 }
 
@@ -71,65 +113,21 @@ pub fn kv(label: &str, value: String, mono: bool, p: &Palette) -> impl IntoEleme
         .items_center()
         .justify_between()
         .py_2()
-        .border_b_1()
-        .border_color(Hsla { a: 0.6, ..p.border })
-        .child(div().text_xs().text_color(p.muted).child(label.to_string()))
         .child(
             div()
-                .text_xs()
+                .text_size(px(FONT_SMALL))
+                .text_color(p.muted)
+                .child(label.to_string()),
+        )
+        .child(
+            div()
+                .text_size(px(FONT_BASE))
                 .when(mono, |d| d.font_family("Consolas"))
                 .child(value),
         )
 }
 
-/// 数字加减控件
-pub fn stepper(
-    value: i32,
-    on_minus: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    on_plus: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-    p: &Palette,
-) -> impl IntoElement {
-    let btn = |label: &'static str, p: &Palette| {
-        div()
-            .id(SharedString::from(format!("step-{label}-{value}")))
-            .flex()
-            .items_center()
-            .justify_center()
-            .w(px(26.))
-            .h(px(26.))
-            .rounded(px(6.))
-            .border_1()
-            .border_color(p.border)
-            .cursor_pointer()
-            .text_sm()
-            .child(label)
-    };
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_2()
-        .child(
-            btn("−", p)
-                .hover(|d| d.bg(p.accent))
-                .on_click(on_minus),
-        )
-        .child(
-            div()
-                .w(px(36.))
-                .flex()
-                .justify_center()
-                .font_family("Consolas")
-                .text_sm()
-                .child(value.to_string()),
-        )
-        .child(
-            btn("+", p)
-                .hover(|d| d.bg(p.accent))
-                .on_click(on_plus),
-        )
-}
-
+/// 应用徽标：按名称哈希取色，显示首字母（行内用 16，详情用 32）
 pub fn app_badge(name: &str, size: f32) -> impl IntoElement {
     const COLORS: [u32; 8] = [
         0x3b82f6, 0x8b5cf6, 0xec4899, 0xf59e0b, 0x10b981, 0x06b6d4, 0xef4444, 0x84cc16,
@@ -148,18 +146,18 @@ pub fn app_badge(name: &str, size: f32) -> impl IntoElement {
         .w(px(size))
         .h(px(size))
         .flex_shrink_0()
-        .rounded(px(size * 0.28))
+        .rounded(px(size * 0.22))
         .bg(rgb(color))
         .flex()
         .items_center()
         .justify_center()
         .text_color(white())
-        .text_size(px(size * 0.48))
-        .font_weight(FontWeight::SEMIBOLD)
+        .text_size(px(size * 0.55))
+        .font_weight(FontWeight::MEDIUM)
         .child(letter)
 }
 
-/// 图标按钮（工具栏 / 详情面板用）：图标 + 文案
+/// 图标按钮（Argus 按钮：32 高、圆角 4、13 px 文字）
 pub fn icon_button(
     id: &'static str,
     icon: IconName,
@@ -169,9 +167,9 @@ pub fn icon_button(
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
 ) -> impl IntoElement {
     let (bg, fg, border) = if primary {
-        (p.primary, white(), p.primary)
+        (p.primary, p.on_accent, p.primary)
     } else {
-        (p.transparent, p.fg, p.border)
+        (p.control, p.fg, p.border)
     };
     div()
         .id(id)
@@ -180,16 +178,84 @@ pub fn icon_button(
         .items_center()
         .gap_2()
         .px_3()
-        .h(px(30.))
-        .rounded(px(8.))
+        .h(px(32.))
+        .rounded(px(RADIUS_CONTROL))
         .bg(bg)
         .text_color(fg)
-        .when(!primary, |d| d.border_1().border_color(border))
+        .border_1()
+        .border_color(border)
         .cursor_pointer()
-        .hover(|d| d.bg(if primary { p.primary } else { p.accent }))
+        .hover(move |d| d.bg(if primary { p.primary } else { p.hover }))
         .on_click(on_click)
-        .child(Icon::new(icon).size(px(14.)).text_color(fg))
-        .child(div().text_xs().child(label))
+        .child(Icon::new(icon).size(px(16.)).text_color(fg))
+        .child(div().text_size(px(FONT_BASE)).child(label))
 }
 
+/// 数字加减控件（24 px 小按钮）
+pub fn stepper(
+    value: i32,
+    on_minus: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    on_plus: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    p: &Palette,
+) -> impl IntoElement {
+    let btn = |label: &'static str, p: &Palette| {
+        div()
+            .id(SharedString::from(format!("step-{label}-{value}")))
+            .flex()
+            .items_center()
+            .justify_center()
+            .w(px(24.))
+            .h(px(24.))
+            .rounded(px(RADIUS_CONTROL))
+            .border_1()
+            .border_color(p.border)
+            .cursor_pointer()
+            .text_size(px(FONT_BASE))
+            .child(label)
+    };
+    div()
+        .flex()
+        .flex_row()
+        .items_center()
+        .gap_2()
+        .child(btn("−", p).hover(move |d| d.bg(p.hover)).on_click(on_minus))
+        .child(
+            div()
+                .w(px(36.))
+                .flex()
+                .justify_center()
+                .font_family("Consolas")
+                .text_size(px(FONT_BASE))
+                .child(value.to_string()),
+        )
+        .child(btn("+", p).hover(move |d| d.bg(p.hover)).on_click(on_plus))
+}
 
+/// Argus 的 `ease_move`：cubic-bezier(0.33, 0, 0.1, 1)，用于指示条与滑块位移。
+pub fn ease_move() -> impl Fn(f32) -> f32 + 'static {
+    cubic_bezier(0.33, 0.0, 0.1, 1.0)
+}
+
+fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32) -> impl Fn(f32) -> f32 {
+    move |t: f32| {
+        let t = t.clamp(0.0, 1.0);
+        let bx = |u: f32| {
+            let v = 1.0 - u;
+            3.0 * v * v * u * x1 + 3.0 * v * u * u * x2 + u * u * u
+        };
+        let dbx = |u: f32| {
+            let v = 1.0 - u;
+            3.0 * v * v * x1 + 6.0 * v * u * (x2 - x1) + 3.0 * u * u * (1.0 - x2)
+        };
+        let mut u = t;
+        for _ in 0..5 {
+            let d = dbx(u);
+            if d.abs() < 1e-4 {
+                break;
+            }
+            u = (u - (bx(u) - t) / d).clamp(0.0, 1.0);
+        }
+        let v = 1.0 - u;
+        3.0 * v * v * u * y1 + 3.0 * v * u * u * y2 + u * u * u
+    }
+}

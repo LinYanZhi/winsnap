@@ -35,7 +35,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .items_center()
                 .gap_3()
                 .p_2()
-                .rounded(px(10.))
+                .rounded(px(widgets::RADIUS_CARD))
                 .border_1()
                 .border_color(if active { p.primary } else { p.border })
                 .bg(if active { p.accent_soft } else { p.panel })
@@ -51,13 +51,13 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                         .min_w_0()
                         .child(
                             div()
-                                .text_size(px(12.))
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(widgets::FONT_BASE))
+                                .font_weight(FontWeight::MEDIUM)
                                 .child(layout.name.clone()),
                         )
                         .child(
                             div()
-                                .text_size(px(10.))
+                                .text_size(px(widgets::FONT_SMALL))
                                 .text_color(p.muted)
                                 .child(format!("{} 个区域", layout.zones.len())),
                         ),
@@ -93,12 +93,12 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                         .child(
                             div()
                                 .text_lg()
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .font_weight(FontWeight::MEDIUM)
                                 .child("布局"),
                         )
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(widgets::FONT_SMALL))
                                 .text_color(p.muted)
                                 .child("内置预设与应用 · 点区域把选中窗口套进去"),
                         ),
@@ -136,7 +136,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .child(Icon::new(IconName::Info).size(px(12.)).text_color(p.muted))
                 .child(
                     div()
-                        .text_size(px(11.))
+                        .text_size(px(widgets::FONT_SMALL))
                         .text_color(p.muted)
                         .child(format!("当前目标：{target}")),
                 ),
@@ -181,7 +181,7 @@ fn canvas(
         .flex_1()
         .min_h(px(240.))
         .overflow_hidden()
-        .rounded(px(12.))
+        .rounded(px(widgets::RADIUS_CARD))
         .bg(p.bg)
         .border_1()
         .border_color(p.border);
@@ -198,7 +198,7 @@ fn canvas(
                 .h(relative(zone.h as f32))
                 .border_1()
                 .border_color(p.primary)
-                .bg(p.accent_soft)
+                .bg(p.panel)
                 .cursor_pointer()
                 .hover(|d| d.bg(p.accent))
                 .on_click(state.click(cx, move |s, _| s.apply_zone(zone)))
@@ -210,14 +210,14 @@ fn canvas(
                         .gap_1()
                         .child(
                             div()
-                                .text_size(px(11.))
+                                .text_size(px(widgets::FONT_SMALL))
                                 .text_color(p.muted)
                                 .child(format!("区域 {}", i + 1)),
                         )
                         .child(
                             div()
                                 .font_family("Consolas")
-                                .text_size(px(10.))
+                                .text_size(px(widgets::FONT_SMALL))
                                 .text_color(p.muted)
                                 .child(format!(
                                     "{:.0}% × {:.0}%",
@@ -243,13 +243,13 @@ fn canvas(
                 .justify_between()
                 .child(
                     div()
-                        .text_size(px(12.))
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(widgets::FONT_BASE))
+                        .font_weight(FontWeight::MEDIUM)
                         .child(format!("{} · {} 个区域", layout.name, layout.zones.len())),
                 )
                 .child(
                     div()
-                        .text_size(px(10.))
+                        .text_size(px(widgets::FONT_SMALL))
                         .text_color(p.muted)
                         .child("点任意区域应用"),
                 ),

@@ -22,8 +22,8 @@ use widgets::Palette;
 /// 与 Argus 一致的标题栏按钮尺寸
 const CAPTION_W: f32 = 46.;
 const CAPTION_H: f32 = 32.;
-/// 顶栏总高（按钮 32 + 下方 8px 拖拽带）
-const TITLE_H: f32 = 40.;
+/// 顶栏总高（Argus：48）
+const TITLE_H: f32 = 48.;
 
 impl Render for AppState {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -94,11 +94,11 @@ fn title_row(
                         .px_4()
                         // 品牌区整块可拖动窗口
                         .window_control_area(WindowControlArea::Drag)
-                        .child(img(state.logo.clone()).w(px(20.)).h(px(20.)))
+                        .child(img(state.logo.clone()).w(px(24.)).h(px(24.)))
                         .child(
                             div()
-                                .text_size(px(13.))
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(14.))
+                                .font_weight(FontWeight::MEDIUM)
                                 .child("winsnap"),
                         ),
                 )
@@ -138,10 +138,10 @@ fn search_box(state: &AppState, p: &Palette) -> impl IntoElement {
         .items_center()
         .gap_2()
         .w(px(440.))
-        .h(px(30.))
+        .h(px(32.))
         .px_3()
-        .rounded(px(8.))
-        .bg(p.panel)
+        .rounded(px(widgets::RADIUS_CONTROL))
+        .bg(p.control)
         .border_1()
         .border_color(p.border)
         .child(Icon::new(IconName::Search).size(px(13.)).text_color(p.muted))
@@ -276,7 +276,7 @@ fn tab_bar(
         .flex_row()
         .items_center()
         .px_3()
-        .h(px(40.))
+        .h(px(32.))
         .border_b_1()
         .border_color(p.border);
 
@@ -299,29 +299,29 @@ fn tab_bar(
                     this.page_from = this.page.index() as f32;
                     this.page = page;
                 }))
-                .child(Icon::new(page.icon()).size(px(14.)))
+                .child(Icon::new(page.icon()).size(px(16.)))
                 .child(
                     div()
-                        .text_sm()
-                        .when(active, |d| d.font_weight(FontWeight::SEMIBOLD))
+                        .text_size(px(widgets::FONT_BASE))
+                        .when(active, |d| d.font_weight(FontWeight::MEDIUM))
                         .child(page.label()),
                 ),
         );
     }
 
-    // 底部滑块：换页时从旧位置滑到新位置
+    // Argus：16×3 的指示条，250 ms ease_move 滑到新标签，居中在标签下方
     let indicator = div()
         .absolute()
         .bottom_0()
-        .left(px(TAB_PAD + from * TAB_W))
-        .h(px(2.))
-        .w(px(TAB_W))
-        .rounded(px(1.))
+        .left(px(TAB_PAD + from * TAB_W + (TAB_W - 16.0) / 2.0))
+        .h(px(3.))
+        .w(px(16.))
+        .rounded(px(2.))
         .bg(p.primary)
         .with_animation(
             SharedString::from(format!("tab-slide-{to}")),
-            Animation::new(Duration::from_millis(220)).with_easing(ease_out_quint()),
-            move |el, t| el.left(px(TAB_PAD + (from + (to - from) * t) * TAB_W)),
+            Animation::new(Duration::from_millis(250)).with_easing(widgets::ease_move()),
+            move |el, t| el.left(px(TAB_PAD + (from + (to - from) * t) * TAB_W + (TAB_W - 16.0) / 2.0)),
         );
 
     bar.child(div().flex_1())
@@ -347,7 +347,7 @@ fn tab_bar(
                         .cursor_pointer()
                         .hover(|d| d.bg(p.accent))
                         .on_click(state.click(cx, |this, _| this.refresh_config()))
-                        .child(Icon::new(IconName::RefreshCw).size(px(14.)).text_color(p.muted)),
+                        .child(Icon::new(IconName::RefreshCw).size(px(16.)).text_color(p.muted)),
                 ),
         )
         .child(indicator)
@@ -362,7 +362,7 @@ fn stat_dot(label: &str, value: usize, color: Hsla, p: &Palette) -> impl IntoEle
         .child(widgets::dot(color))
         .child(
             div()
-                .text_size(px(11.))
+                .text_size(px(widgets::FONT_SMALL))
                 .text_color(p.muted)
                 .child(format!("{label} {value}")),
         )
@@ -378,8 +378,8 @@ fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
         .h(px(26.))
         .border_t_1()
         .border_color(p.border)
-        .text_size(px(11.))
-        .text_color(p.muted)
+        .text_size(px(widgets::FONT_SMALL))
+        .text_color(p.faint)
         .child(format!(
             "winsnap v{} · winsnap-core · {count} 个窗口",
             env!("CARGO_PKG_VERSION")

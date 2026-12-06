@@ -58,7 +58,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .child(table(state, cx, p, &rows, selected))
                 .child(detail(state, cx, p, selected_row)),
         )
-        .child(div().text_size(px(11.)).text_color(p.muted).child(status))
+        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.faint).child(status))
 }
 
 fn stat(p: &Palette, color: Hsla, label: &str, value: String, caption: &str) -> impl IntoElement {
@@ -68,7 +68,7 @@ fn stat(p: &Palette, color: Hsla, label: &str, value: String, caption: &str) -> 
         .gap_1()
         .flex_1()
         .p_3()
-        .rounded(px(10.))
+        .rounded(px(widgets::RADIUS_CARD))
         .bg(p.panel)
         .border_1()
         .border_color(p.border)
@@ -79,15 +79,15 @@ fn stat(p: &Palette, color: Hsla, label: &str, value: String, caption: &str) -> 
                 .items_center()
                 .gap_2()
                 .child(widgets::dot(color))
-                .child(div().text_size(px(11.)).text_color(p.muted).child(label.to_string())),
+                .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.muted).child(label.to_string())),
         )
         .child(
             div()
-                .text_xl()
-                .font_weight(FontWeight::SEMIBOLD)
+                .text_size(px(widgets::FONT_METRIC))
+                .font_weight(FontWeight::MEDIUM)
                 .child(value),
         )
-        .child(div().text_size(px(10.)).text_color(p.muted).child(caption.to_string()))
+        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.faint).child(caption.to_string()))
 }
 
 fn table(
@@ -102,12 +102,12 @@ fn table(
         .flex_row()
         .items_center()
         .gap_3()
-        .px_3()
-        .h(px(30.))
+        .px(px(10.))
+        .h(px(34.))
         .flex_shrink_0()
         .border_b_1()
         .border_color(p.border)
-        .text_size(px(10.))
+        .text_size(px(widgets::FONT_SMALL))
         .text_color(p.muted)
         .child(div().w(px(200.)).flex_shrink_0().child("应用"))
         .child(div().flex_1().min_w_0().child("标题"))
@@ -132,7 +132,7 @@ fn table(
         .flex_1()
         .min_w_0()
         .overflow_hidden()
-        .rounded(px(12.))
+        .rounded(px(widgets::RADIUS_CARD))
         .bg(p.panel)
         .border_1()
         .border_color(p.border)
@@ -154,14 +154,12 @@ fn row_el(
         .flex_row()
         .items_center()
         .gap_3()
-        .px_3()
-        .h(px(40.))
+        .px(px(10.))
+        .h(px(30.))
         .flex_shrink_0()
-        .border_b_1()
-        .border_color(Hsla { a: 0.5, ..p.border })
         .cursor_pointer()
         .when(is_selected, |d| d.bg(p.accent_soft))
-        .hover(|d| d.bg(p.accent))
+        .hover(|d| d.bg(p.hover))
         .on_click(state.click(cx, move |s, _| s.select(hwnd)))
         .child(
             div()
@@ -171,25 +169,21 @@ fn row_el(
                 .gap_2()
                 .w(px(200.))
                 .flex_shrink_0()
-                .child(app_icon(state, &row.app, 22.))
+                .child(app_icon(state, &row.app, 16.))
                 .child(
                     div()
-                        .flex()
-                        .flex_col()
                         .min_w_0()
-                        .child(
-                            div()
-                                .text_size(px(12.))
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .child(row.app.clone()),
-                        )
-                        .child(
-                            div()
-                                .text_size(px(10.))
-                                .text_color(p.muted)
-                                .child(format!("PID {}", row.pid)),
-                        ),
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_size(px(widgets::FONT_BASE))
+                        .child(row.app.clone()),
+                )
+                .child(
+                    div()
+                        .flex_shrink_0()
+                        .text_size(px(widgets::FONT_SMALL))
+                        .text_color(p.faint)
+                        .child(row.pid.to_string()),
                 ),
         )
         .child(
@@ -198,7 +192,7 @@ fn row_el(
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .text_size(px(12.))
+                .text_size(px(widgets::FONT_BASE))
                 .child(row.title.clone()),
         )
         .child(
@@ -208,7 +202,7 @@ fn row_el(
                 .flex()
                 .justify_end()
                 .font_family("Consolas")
-                .text_size(px(11.))
+                .text_size(px(widgets::FONT_SMALL))
                 .text_color(p.muted)
                 .child(format!("{}, {}", row.x, row.y)),
         )
@@ -219,7 +213,7 @@ fn row_el(
                 .flex()
                 .justify_end()
                 .font_family("Consolas")
-                .text_size(px(11.))
+                .text_size(px(widgets::FONT_SMALL))
                 .text_color(p.muted)
                 .child(format!("{}×{}", row.w, row.h)),
         )
@@ -254,14 +248,14 @@ fn detail(
             .py_4()
             .child(
                 div()
-                    .text_size(px(12.))
+                    .text_size(px(widgets::FONT_BASE))
                     .text_color(p.muted)
                     .child("在左侧点选一个窗口"),
             )
             .child(
                 div()
-                    .text_size(px(10.))
-                    .text_color(p.muted)
+                    .text_size(px(widgets::FONT_SMALL))
+                    .text_color(p.faint)
                     .child("选中后可以置顶、还原、居中、整屏或贴左右半屏"),
             )
             .into_any_element(),
@@ -271,10 +265,10 @@ fn detail(
         .flex()
         .flex_col()
         .gap_3()
-        .w(px(300.))
+        .w(px(320.))
         .flex_shrink_0()
         .p_3()
-        .rounded(px(12.))
+        .rounded(px(widgets::RADIUS_CARD))
         .bg(p.panel)
         .border_1()
         .border_color(p.border)
@@ -290,8 +284,8 @@ fn detail(
                         .flex_row()
                         .items_center()
                         .gap_2()
-                        .child(Icon::new(IconName::PanelRight).size(px(13.)).text_color(p.muted))
-                        .child(div().text_size(px(11.)).text_color(p.muted).child("当前窗口")),
+                        .child(Icon::new(IconName::PanelRight).size(px(16.)).text_color(p.muted))
+                        .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.muted).child("当前窗口")),
                 ),
         )
         .child(inner)
@@ -320,7 +314,7 @@ fn detail_body(
                 .flex_row()
                 .items_center()
                 .gap_3()
-                .child(app_icon(state, &row.app, 40.))
+                .child(app_icon(state, &row.app, 32.))
                 .child(
                     div()
                         .flex()
@@ -329,23 +323,23 @@ fn detail_body(
                         .gap_1()
                         .child(
                             div()
-                                .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_size(px(widgets::FONT_TITLE))
+                                .font_weight(FontWeight::MEDIUM)
                                 .overflow_hidden()
                                 .whitespace_nowrap()
                                 .child(row.app.clone()),
                         )
                         .child(
                             div()
-                                .text_size(px(10.))
-                                .text_color(p.muted)
+                                .text_size(px(widgets::FONT_SMALL))
+                                .text_color(p.faint)
                                 .child(format!("PID {}", row.pid)),
                         ),
                 ),
         )
         .child(
             div()
-                .text_size(px(12.))
+                .text_size(px(widgets::FONT_BASE))
                 .text_color(p.muted)
                 .overflow_hidden()
                 .child(row.title.clone()),
