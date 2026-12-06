@@ -735,32 +735,42 @@ fn view_toggle(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
         (AssetIcon::ListTree, "按进程树"),
         (AssetIcon::Rows3, "列表"),
     ];
-    let mut row = div().flex().flex_row().gap_2();
+    // Argus segments：轨道 gap 2 / p 2 / 1px stroke / radius 6 / bg layer；
+    // 选项 26 高、图标两侧 8，选中是 control-checked 灰块（半径 4）
+    let mut track = div()
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .p(px(2.))
+        .flex_shrink_0()
+        .border_1()
+        .border_color(p.border)
+        .rounded(px(6.))
+        .bg(p.panel);
     for (i, (icon, tip)) in items.into_iter().enumerate() {
-        let active = state.view_mode as usize == i;
-        row = row.child(
+        let chosen = state.view_mode as usize == i;
+        let color = if chosen { p.fg } else { p.muted };
+        track = track.child(
             div()
                 .id(SharedString::from(format!("view-{i}")))
                 .flex()
                 .items_center()
                 .justify_center()
-                .w(px(32.))
-                .h(px(32.))
-                .flex_shrink_0()
+                .h(px(26.))
+                .px(px(8.))
                 .rounded(px(4.))
-                .border_1()
-                .border_color(p.border)
-                .when(active, |d| d.bg(p.control_checked))
-                .when(!active, |d| d.bg(p.control))
-                .text_color(if active { p.fg } else { p.muted })
-                .hover(move |d| d.bg(if active { p.control_checked } else { p.hover }).text_color(p.fg))
+                .cursor_pointer()
+                .text_color(color)
+                .when(chosen, |d| d.bg(p.control_checked))
+                .when(!chosen, |d| {
+                    d.hover(move |d| d.bg(p.hover).text_color(p.fg))
+                })
                 .tooltip(move |window, cx| Tooltip::new(tip).build(window, cx))
                 .on_click(state.click(cx, move |s, _| s.view_mode = i as u8))
-                .cursor_pointer()
                 .child(Icon::new(icon).size(px(16.))),
         );
     }
-    row
+    track
 }
 /// 隐藏系统窗口的开关（眼睛图标）
 fn hide_system_toggle(

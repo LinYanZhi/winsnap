@@ -56,6 +56,8 @@ pub struct Palette {
     pub control: Hsla,
     /// 控件选中底（Argus control-checked：dark 白 12%）
     pub control_checked: Hsla,
+    /// 控件 hover 底（Argus control-hover：dark 白 8.5%）
+    pub control_hover: Hsla,
     pub hover: Hsla,
     pub press: Hsla,
     pub border: Hsla,
@@ -85,12 +87,13 @@ impl Palette {
             let primary: Hsla = rgb(0x4cc2ff).into();
             Self {
                 bg: rgb(0x282828).into(),
-                panel: Hsla { a: 0.045, ..rgb(0xffffff).into() },
+                panel: Hsla { a: 0.035, ..rgb(0xffffff).into() },
                 panel_alt: Hsla { a: 0.07, ..rgb(0xffffff).into() },
                 control: Hsla { a: 0.06, ..rgb(0xffffff).into() },
                 control_checked: Hsla { a: 0.12, ..rgb(0xffffff).into() },
-                hover: Hsla { a: 0.085, ..rgb(0xffffff).into() },
-                press: Hsla { a: 0.04, ..rgb(0xffffff).into() },
+                control_hover: Hsla { a: 0.085, ..rgb(0xffffff).into() },
+                hover: Hsla { a: 0.045, ..rgb(0xffffff).into() },
+                press: Hsla { a: 0.03, ..rgb(0xffffff).into() },
                 border: Hsla { a: 0.07, ..rgb(0xffffff).into() },
                 border_strong: Hsla { a: 0.12, ..rgb(0xffffff).into() },
                 fg: rgb(0xf1f2f6).into(),
@@ -117,6 +120,7 @@ impl Palette {
                 panel_alt: Hsla { a: 0.78, ..rgb(0xffffff).into() },
                 control: Hsla { a: 0.72, ..rgb(0xffffff).into() },
                 control_checked: rgb(0xffffff).into(),
+                control_hover: rgb(0xfafafa).into(),
                 hover: Hsla { a: 0.04, ..rgb(0x000000).into() },
                 press: Hsla { a: 0.07, ..rgb(0x000000).into() },
                 border: Hsla { a: 0.075, ..rgb(0x000000).into() },
