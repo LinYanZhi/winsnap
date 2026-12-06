@@ -12,6 +12,14 @@ fn main() {
     let dst = Path::new(&out_dir).join("winsnap.ico");
     let _ = fs::copy(&src, &dst);
 
+    // 标题栏 logo：把 winsnap.ico 的图标转成 PNG，供 include_bytes! 读取
+    if let Ok(bytes) = fs::read(&src) {
+        if let Ok(img) = image::load_from_memory_with_format(&bytes, image::ImageFormat::Ico) {
+            let _ = img.save(Path::new(&out_dir).join("logo.png"));
+        }
+    }
+    println!("cargo:rerun-if-changed=../winsnap.ico");
+
     let version = env::var("CARGO_PKG_VERSION").unwrap_or_default();
     let mut parts = version.split('.').map(|p| p.parse::<u16>().unwrap_or(0));
     let (major, minor, patch) = (

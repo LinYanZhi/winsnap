@@ -7,6 +7,7 @@ pub mod settings;
 pub mod widgets;
 pub mod windows;
 
+use std::time::Duration;
 use crate::app::{AppState, Page};
 use gpui_kit::component::{Icon, TitleBar};
 use gpui_kit::prelude::*;
@@ -53,7 +54,6 @@ impl Render for AppState {
 }
 
 fn title_bar(state: &AppState, p: &Palette, count: usize, pinned: usize, minimized: usize) -> impl IntoElement {
-    let _ = state;
     div()
         .flex()
         .flex_row()
@@ -63,18 +63,10 @@ fn title_bar(state: &AppState, p: &Palette, count: usize, pinned: usize, minimiz
         .items_center()
         .gap_3()
         .child(
-            div()
-                .w(px(20.))
-                .h(px(20.))
-                .rounded(px(6.))
-                .bg(p.primary)
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_color(white())
-                .text_size(px(11.))
-                .font_weight(FontWeight::BOLD)
-                .child("W"),
+            img(state.logo.clone())
+                .w(px(22.))
+                .h(px(22.))
+                .flex_shrink_0(),
         )
         .child(
             div()
@@ -121,15 +113,21 @@ fn overview(label: &str, value: usize, color: Hsla, p: &Palette) -> impl IntoEle
         )
 }
 
+const TAB_W: f32 = 96.0;
+const TAB_PAD: f32 = 12.0;
+
 fn tab_bar(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
     let current = state.page;
+    let from = state.page_from;
+    let to = current.index() as f32;
+
     let mut bar = div()
+        .relative()
         .flex()
         .flex_row()
         .items_center()
-        .px_4()
+        .px_3()
         .h(px(40.))
-        .gap_1()
         .border_b_1()
         .border_color(p.border);
 
@@ -138,18 +136,20 @@ fn tab_bar(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
         bar = bar.child(
             div()
                 .id(SharedString::from(format!("tab-{}", page.label())))
+                .w(px(TAB_W))
                 .flex()
                 .flex_row()
                 .items_center()
+                .justify_center()
                 .gap_2()
-                .px_3()
                 .h_full()
                 .cursor_pointer()
-                .border_b_2()
-                .border_color(if active { p.primary } else { p.transparent })
                 .text_color(if active { p.fg } else { p.muted })
                 .hover(|d| d.text_color(p.fg))
-                .on_click(state.click(cx, move |this, _| this.page = page))
+                .on_click(state.click(cx, move |this, _| {
+                    this.page_from = this.page.index() as f32;
+                    this.page = page;
+                }))
                 .child(Icon::new(page.icon()).size(px(14.)))
                 .child(
                     div()
@@ -160,13 +160,31 @@ fn tab_bar(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> imp
         );
     }
 
-    bar.child(div().flex_1()).child(
-        div()
-            .text_size(px(11.))
-            .text_color(p.muted)
-            .child("每秒刷新"),
-    )
+    // 底部滑块：换页时从旧位置滑到新位置
+    let indicator = div()
+        .absolute()
+        .bottom_0()
+        .left(px(TAB_PAD + from * TAB_W))
+        .h(px(2.))
+        .w(px(TAB_W))
+        .rounded(px(1.))
+        .bg(p.primary)
+        .with_animation(
+            SharedString::from(format!("tab-slide-{to}")),
+            Animation::new(Duration::from_millis(220)).with_easing(ease_out_quint()),
+            move |el, t| el.left(px(TAB_PAD + (from + (to - from) * t) * TAB_W)),
+        );
+
+    bar.child(div().flex_1())
+        .child(
+            div()
+                .text_size(px(11.))
+                .text_color(p.muted)
+                .child("每秒刷新"),
+        )
+        .child(indicator)
 }
+
 
 fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
     div()

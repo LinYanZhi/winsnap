@@ -2,6 +2,8 @@
 //!
 //! 所有窗口操作都走 `winsnap-core::ops`（托盘版同一套实现），GUI 不直接拼 Win32。
 
+use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::*;
@@ -39,6 +41,15 @@ impl Page {
     }
 
     /// 标签页图标
+    /// 标签页序号（滑块动画按它插值）
+    pub fn index(self) -> usize {
+        match self {
+            Page::Windows => 0,
+            Page::Layouts => 1,
+            Page::Settings => 2,
+        }
+    }
+
     pub fn icon(self) -> gpui_kit::component::IconName {
         use gpui_kit::component::IconName;
         match self {
@@ -65,6 +76,12 @@ pub struct WindowRow {
 
 pub struct AppState {
     pub page: Page,
+    /// 上一次所在的标签页序号，标签滑块从这里滑到 page
+    pub page_from: f32,
+    /// 窗口/进程图标缓存（按应用名，None = 该应用取不到图标）
+    pub icons: HashMap<String, Option<Arc<Image>>>,
+    /// 标题栏 logo（由 winsnap.ico 在构建时转成 PNG）
+    pub logo: Arc<Image>,
     pub rows: Vec<WindowRow>,
     pub selected: Option<isize>,
     pub settings: Settings,
@@ -77,6 +94,12 @@ impl AppState {
     pub fn new(cx: &mut Context<Self>, start_page: Page) -> Self {
         let mut state = Self {
             page: start_page,
+            page_from: start_page.index() as f32,
+            icons: HashMap::new(),
+            logo: Arc::new(Image::from_bytes(
+                ImageFormat::Png,
+                include_bytes!(concat!(env!("OUT_DIR"), "/logo.png")).to_vec(),
+            )),
             rows: Vec::new(),
             selected: None,
             settings: Settings::load(),
@@ -135,6 +158,14 @@ impl AppState {
         if let Some(sel) = self.selected {
             if !rows.iter().any(|r| r.hwnd == sel) {
                 self.selected = None;
+            }
+        }
+        // 新出现的应用才去取图标（取一次缓存住）
+        for row in &rows {
+            if !self.icons.contains_key(&row.app) {
+                let png = winsnap_core::icons::window_icon_png(row.hwnd);
+                let image = png.map(|bytes| Arc::new(Image::from_bytes(ImageFormat::Png, bytes)));
+                self.icons.insert(row.app.clone(), image);
             }
         }
         self.rows = rows;

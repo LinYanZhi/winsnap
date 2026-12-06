@@ -4,9 +4,15 @@ version = "0.2.0"
 edition = "2024"
 description = "winsnap 的窗口模型、Win32 封装、几何计算、设置与布局（不依赖任何 UI 框架）"
 
+[features]
+default = []
+# 窗口/进程图标提取（PNG 编码），只有 GUI 版需要，托盘版不链接 image
+icons = ["dep:image"]
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+image = { version = "0.25", optional = true, default-features = false, features = ["png"] }
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

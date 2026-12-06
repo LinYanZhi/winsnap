@@ -4,6 +4,8 @@
 //! 共用同一套窗口操作与持久化逻辑，避免两套后端。
 
 pub mod geometry;
+#[cfg(feature = "icons")]
+pub mod icons;
 pub mod json;
 pub mod layouts;
 pub mod model;

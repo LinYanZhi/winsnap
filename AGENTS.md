@@ -47,11 +47,13 @@ winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件�
 
 ## GUI 版（src-gpui）
 
-- 只依赖 `winsnap-core` 的 `ops` / `settings` / `layouts` / `windows`：窗口操作走 `ops::*_hwnd`，
+- 只依赖 `winsnap-core` 的 `ops` / `settings` / `layouts` / `windows` / `icons`：窗口操作走 `ops::*_hwnd`，
   禁止在 GUI 里直接调 Win32；纯计算继续放 core。
 - 不安装全局钩子（Alt+鼠标/键盘归托盘版），GUI 与托盘版可同时运行。
 - 设置写回同一份 `settings.json`，不另建配置；布局用 `layouts.json`。
 - 布局画布用相对坐标（`relative(0..1)`），不要写死像素，窗口缩放时区域要跟着变。
+- 窗口图标走 `winsnap-core::icons`（core 的 `icons` feature，只有 GUI 打开，托盘版不链接 image）；
+  图标按应用名缓存，取不到再回退首字母色块。
 - 冒烟：`winsnap-gui.exe --page windows|layouts|settings`；改动 UI 后逐页截图核对。
 
 ## 提交

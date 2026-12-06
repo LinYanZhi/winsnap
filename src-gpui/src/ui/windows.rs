@@ -159,7 +159,7 @@ fn row_el(
                 .gap_2()
                 .w(px(200.))
                 .flex_shrink_0()
-                .child(widgets::app_badge(&row.app, 22.))
+                .child(app_icon(state, &row.app, 22.))
                 .child(
                     div()
                         .flex()
@@ -308,7 +308,7 @@ fn detail_body(
                 .flex_row()
                 .items_center()
                 .gap_3()
-                .child(widgets::app_badge(&row.app, 40.))
+                .child(app_icon(state, &row.app, 40.))
                 .child(
                     div()
                         .flex()
@@ -401,4 +401,17 @@ fn detail_body(
                     state.click(cx, |s, _| s.apply_align("right")),
                 ))),
         )
+}
+
+/// 有真实图标就画图标，取不到退回首字母色块
+fn app_icon(state: &AppState, app: &str, size: f32) -> AnyElement {
+    match state.icons.get(app).and_then(|cached| cached.clone()) {
+        Some(image) => img(image)
+            .w(px(size))
+            .h(px(size))
+            .flex_shrink_0()
+            .object_fit(ObjectFit::Contain)
+            .into_any_element(),
+        None => widgets::app_badge(app, size).into_any_element(),
+    }
 }
