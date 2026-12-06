@@ -179,6 +179,16 @@ pub fn kv(label: &str, value: String, mono: bool, p: &Palette) -> impl IntoEleme
         )
 }
 
+/// 应用分组色（Argus 的 group 色板）。
+pub fn app_color(name: &str) -> Hsla {
+    const COLORS: [u32; 7] = [0x4cc2ff, 0xf28cb8, 0x9aabbf, 0x45c8b4, 0xb5d64c, 0x9fb4ff, 0xf4b446];
+    let mut h: usize = 5381;
+    for b in name.bytes() {
+        h = h.wrapping_mul(33) ^ b as usize;
+    }
+    rgb(COLORS[h % COLORS.len()]).into()
+}
+
 /// 应用徽标：按名称哈希取色，显示首字母（行内用 16，详情用 32）
 pub fn app_badge(name: &str, size: f32) -> impl IntoElement {
     const COLORS: [u32; 8] = [

@@ -48,6 +48,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                     "用于摆位",
                 )),
         )
+        .child(div().flex().flex_row().justify_end().child(view_switch(state, cx, p)))
         .child(
             div()
                 .flex()
@@ -97,7 +98,7 @@ fn table(
     state: &AppState,
     cx: &mut Context<AppState>,
     p: &Palette,
-    rows: &[WindowRow],
+    _rows: &[WindowRow],
     selected: Option<isize>,
 ) -> impl IntoElement {
     let header = div()
@@ -125,16 +126,32 @@ fn table(
         .flex_1()
         .min_h_0()
         .overflow_y_scroll();
-    // 按应用分组：组头可折叠（Argus 的进程分组同构）
-    let mut current: Option<&str> = None;
-    for row in rows {
-        if current != Some(row.app.as_str()) {
-            current = Some(row.app.as_str());
-            let count = rows.iter().filter(|r| r.app == row.app).count();
-            let collapsed = state.collapsed.contains(&row.app);
-            list = list.child(group_header(state, cx, p, &row.app, count, collapsed));
+    // 分组 / 树：组头常驻（折叠只收起子行）；列表：平铺
+    match state.view_mode {
+        1 => {
+            for row in state.filtered_rows() {
+                list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
+            }
         }
-        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
+        _ => {
+            for (app, group_rows, collapsed) in state.groups() {
+                let color = widgets::app_color(&app);
+                list = list.child(group_header(
+                    state,
+                    cx,
+                    p,
+                    &app,
+                    group_rows.len(),
+                    collapsed,
+                    color,
+                ));
+                if !collapsed {
+                    for row in &group_rows {
+                        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd)));
+                    }
+                }
+            }
+        }
     }
 
     div()
@@ -459,6 +476,7 @@ fn group_header(
     app: &str,
     count: usize,
     collapsed: bool,
+    color: Hsla,
 ) -> impl IntoElement {
     let name = app.to_string();
     let chevron = if collapsed {
@@ -482,6 +500,7 @@ fn group_header(
         .hover(move |d| d.bg(p.hover))
         .on_click(state.click(cx, move |this, _| this.toggle_group(&name)))
         .child(Icon::new(chevron).size(px(12.)).text_color(p.muted))
+        .child(div().w(px(8.)).h(px(8.)).rounded_full().bg(color))
         .child(
             div()
                 .text_size(px(widgets::fs(widgets::FONT_SMALL)))
@@ -571,4 +590,34 @@ fn header_cell(
         );
     }
     cell
+}
+
+/// 展示方式切换：分组 / 列表 / 树
+fn view_switch(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
+    let mut row = div()
+        .flex()
+        .flex_row()
+        .gap_1()
+        .p_1()
+        .rounded(px(6.))
+        .bg(p.control)
+        .border_1()
+        .border_color(p.border);
+    for (i, label) in ["分组", "列表", "树"].iter().enumerate() {
+        let active = state.view_mode as usize == i;
+        row = row.child(
+            div()
+                .id(SharedString::from(format!("view-{i}")))
+                .px_2()
+                .py_1()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .when(active, |d| d.bg(p.primary).text_color(p.on_accent))
+                .when(!active, |d| d.text_color(p.muted))
+                .hover(move |d| d.bg(if active { p.primary } else { p.hover }))
+                .on_click(state.click(cx, move |s, _| s.view_mode = i as u8))
+                .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).child(*label)),
+        );
+    }
+    row
 }

@@ -355,7 +355,6 @@ fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl
         )
 }
 
-const TAB_W: f32 = 96.0;
 const TAB_PAD: f32 = 12.0;
 
 fn tab_bar(
@@ -367,8 +366,18 @@ fn tab_bar(
     minimized: usize,
 ) -> impl IntoElement {
     let current = state.page;
-    let from = state.page_from;
-    let to = current.index() as f32;
+    let from_idx = (state.page_from.round() as usize).min(Page::ALL.len() - 1);
+    let to_idx = current.index();
+
+    // 标签宽度自适应：图标 16 + 间距 8 + 文字 + 左右内边距 24
+    let widths: Vec<f32> = Page::ALL
+        .iter()
+        .map(|pg| 16.0 + 8.0 + pg.label().chars().count() as f32 * 13.0 + 24.0)
+        .collect();
+    let mut offsets = vec![0.0f32; widths.len() + 1];
+    for i in 0..widths.len() {
+        offsets[i + 1] = offsets[i] + widths[i];
+    }
 
     let mut bar = div()
         .relative()
@@ -380,12 +389,12 @@ fn tab_bar(
         .border_b_1()
         .border_color(p.border);
 
-    for page in Page::ALL {
+    for (i, page) in Page::ALL.iter().copied().enumerate() {
         let active = current == page;
         bar = bar.child(
             div()
                 .id(SharedString::from(format!("tab-{}", page.label())))
-                .w(px(TAB_W))
+                .w(px(widths[i]))
                 .flex()
                 .flex_row()
                 .items_center()
@@ -409,19 +418,27 @@ fn tab_bar(
         );
     }
 
-    // Argus：16×3 的指示条，250 ms ease_move 滑到新标签，居中在标签下方
+    // 指示条：宽度跟着标签文字走，250 ms ease_move 滑动
+    let from_left = TAB_PAD + offsets[from_idx] + 12.0;
+    let to_left = TAB_PAD + offsets[to_idx] + 12.0;
+    let from_w = (widths[from_idx] - 24.0).max(16.0);
+    let to_w = (widths[to_idx] - 24.0).max(16.0);
     let indicator = div()
         .absolute()
         .bottom_0()
-        .left(px(TAB_PAD + from * TAB_W + (TAB_W - 16.0) / 2.0))
+        .left(px(to_left))
         .h(px(3.))
-        .w(px(16.))
+        .w(px(to_w))
         .rounded(px(2.))
         .bg(p.primary)
         .with_animation(
-            SharedString::from(format!("tab-slide-{to}")),
-            Animation::new(if cx.reduce_motion() { Duration::ZERO } else { Duration::from_millis(250) }).with_easing(widgets::ease_move()),
-            move |el, t| el.left(px(TAB_PAD + (from + (to - from) * t) * TAB_W + (TAB_W - 16.0) / 2.0)),
+            SharedString::from(format!("tab-slide-{to_idx}")),
+            Animation::new(if cx.reduce_motion() { Duration::ZERO } else { Duration::from_millis(250) })
+                .with_easing(widgets::ease_move()),
+            move |el, t| {
+                el.left(px(from_left + (to_left - from_left) * t))
+                    .w(px(from_w + (to_w - from_w) * t))
+            },
         );
 
     bar.child(div().flex_1())

@@ -136,6 +136,8 @@ pub struct AppState {
 
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
+    /// 窗口列表展示方式：0 分组 / 1 列表 / 2 树
+    pub view_mode: u8,
     /// 设置页当前分类
     pub settings_tab: usize,
     /// 关闭确认对话框是否打开
@@ -216,6 +218,7 @@ impl AppState {
             },
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
+            view_mode: 0,
             settings_tab: 0,
             close_ask: false,
             close_remember: false,
@@ -343,6 +346,45 @@ impl AppState {
 
     pub fn selected_row(&self) -> Option<&WindowRow> {
         self.selected.and_then(|h| self.rows.iter().find(|r| r.hwnd == h))
+    }
+
+    /// 只按搜索词过滤（不受折叠影响），用于渲染分组头。
+    pub fn filtered_rows(&self) -> Vec<&WindowRow> {
+        let q = self.query.trim().to_lowercase();
+        let mut rows: Vec<&WindowRow> = self
+            .rows
+            .iter()
+            .filter(|r| {
+                q.is_empty()
+                    || r.app.to_lowercase().contains(&q)
+                    || r.title.to_lowercase().contains(&q)
+                    || r.pid.to_string().contains(&q)
+            })
+            .collect();
+        if let Some((col, desc)) = self.sort {
+            rows.sort_by(|a, b| {
+                let ord = match col {
+                    0 => a.app.to_lowercase().cmp(&b.app.to_lowercase()).then(a.title.cmp(&b.title)),
+                    1 => a.title.to_lowercase().cmp(&b.title.to_lowercase()),
+                    2 => (a.x, a.y, a.hwnd).cmp(&(b.x, b.y, b.hwnd)),
+                    _ => (a.w * a.h, a.hwnd).cmp(&(b.w * b.h, b.hwnd)),
+                };
+                if desc { ord.reverse() } else { ord }
+            });
+        }
+        rows
+    }
+
+    /// 按应用分组（保持出现顺序），附带是否折叠。
+    pub fn groups(&self) -> Vec<(String, Vec<WindowRow>, bool)> {
+        let mut out: Vec<(String, Vec<WindowRow>, bool)> = Vec::new();
+        for row in self.filtered_rows() {
+            match out.iter_mut().find(|(app, _, _)| app == &row.app) {
+                Some((_, rows, _)) => rows.push(row.clone()),
+                None => out.push((row.app.clone(), vec![row.clone()], self.collapsed.contains(&row.app))),
+            }
+        }
+        out
     }
 
     /// 经过搜索过滤 + 分组折叠 + 排序后的窗口（应用名 / 标题 / PID）
