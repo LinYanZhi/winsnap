@@ -78,6 +78,12 @@ impl Page {
     }
 }
 
+#[derive(Clone, Copy)]
+pub struct MenuPos {
+    pub x: f32,
+    pub y: f32,
+}
+
 #[derive(Clone)]
 pub struct WindowRow {
     pub hwnd: isize,
@@ -116,6 +122,8 @@ pub struct AppState {
     pub layout_sel: usize,
     pub status: String,
     tray_noted: bool,
+    /// 右键菜单位置（窗口坐标）
+    pub menu: Option<MenuPos>,
 }
 
 impl AppState {
@@ -150,6 +158,7 @@ impl AppState {
             layout_sel: 0,
             status: "选中一个窗口，再用底部按钮摆位".to_string(),
             tray_noted: false,
+            menu: None,
         };
         state.reload_windows();
 
@@ -296,6 +305,16 @@ impl AppState {
 
     pub fn select(&mut self, hwnd: isize) {
         self.selected = Some(hwnd);
+    }
+
+    /// 右键：选中该行并在光标处打开菜单。
+    pub fn open_menu(&mut self, x: f32, y: f32, hwnd: isize) {
+        self.selected = Some(hwnd);
+        self.menu = Some(MenuPos { x, y });
+    }
+
+    pub fn close_menu(&mut self) {
+        self.menu = None;
     }
 
     fn with_selected(&mut self, f: impl FnOnce(isize, &WindowRow) -> String) {

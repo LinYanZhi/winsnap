@@ -41,6 +41,8 @@ pub struct Palette {
     pub danger: Hsla,
     pub on_danger: Hsla,
     pub window_red: Hsla,
+    /// 弹出菜单底色（Argus 用实色 #282930，避免半透明叠层）
+    pub popover: Hsla,
     pub success: Hsla,
     pub warning: Hsla,
     pub transparent: Hsla,
@@ -71,6 +73,7 @@ impl Palette {
                 danger: rgb(0xff6a5c).into(),
                 on_danger: rgb(0x2a0400).into(),
                 window_red: rgb(0xc42b1c).into(),
+                popover: rgb(0x282930).into(),
                 success: rgb(0x4fd18b).into(),
                 warning: rgb(0xf4b446).into(),
                 transparent: Hsla { a: 0.0, ..rgb(0xffffff).into() },
@@ -97,6 +100,7 @@ impl Palette {
                 danger: rgb(0xc42b1c).into(),
                 on_danger: rgb(0xffffff).into(),
                 window_red: rgb(0xc42b1c).into(),
+                popover: rgb(0xfafafc).into(),
                 success: rgb(0x1f9d55).into(),
                 warning: rgb(0xc27a00).into(),
                 transparent: Hsla { a: 0.0, ..rgb(0x000000).into() },
@@ -249,6 +253,11 @@ pub fn stepper(
                 .child(value.to_string()),
         )
         .child(btn("+", p).hover(move |d| d.bg(p.hover)).on_click(on_plus))
+}
+
+/// Argus 的 `ease_enter`：cubic-bezier(0.33, 1, 0.68, 1)，用于页面入场。
+pub fn ease_enter() -> impl Fn(f32) -> f32 + 'static {
+    cubic_bezier(0.33, 1.0, 0.68, 1.0)
 }
 
 /// Argus 的 `ease_move`：cubic-bezier(0.33, 0, 0.1, 1)，用于指示条与滑块位移。

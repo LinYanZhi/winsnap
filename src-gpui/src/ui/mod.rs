@@ -33,6 +33,8 @@ impl Render for AppState {
         let pinned = self.rows.iter().filter(|r| r.topmost).count();
         let minimized = self.rows.iter().filter(|r| r.minimized).count();
         let maximized = window.is_maximized();
+        let page_idx = page.index();
+        let menu = self.menu;
 
         let body = match page {
             Page::Windows => windows::render(self, cx, &p).into_any_element(),
@@ -44,6 +46,7 @@ impl Render for AppState {
             .flex()
             .flex_col()
             .size_full()
+            .relative()
             .text_color(p.fg)
             .on_action(cx.listener(|this, _: &crate::app::NextTab, _, cx| {
                 this.next_tab(1);
@@ -69,7 +72,11 @@ impl Render for AppState {
                 this.focus_search(window, cx);
             }))
             .on_action(cx.listener(|this, _: &crate::app::ClearSearch, window, cx| {
-                this.clear_search(window, cx);
+                if this.menu.is_some() {
+                    this.close_menu();
+                } else {
+                    this.clear_search(window, cx);
+                }
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &crate::app::SelectNext, _, cx| {
@@ -92,11 +99,31 @@ impl Render for AppState {
                     .flex_col()
                     .flex_1()
                     .min_h_0()
-                    .px_4()
-                    .py_3()
-                    .child(body),
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_1()
+                            .min_h_0()
+                            .px_4()
+                            .py_3()
+                            // Argus 页面入场：250 ms ease_enter，从右侧 32 px 滑入
+                            .with_animation(
+                                SharedString::from(format!("page-{page_idx}")),
+                                Animation::new(if cx.reduce_motion() {
+                                    Duration::ZERO
+                                } else {
+                                    Duration::from_millis(250)
+                                })
+                                .with_easing(widgets::ease_enter()),
+                                |el, t| el.ml(px(32.0 * (1.0 - t))),
+                            )
+                            .child(body),
+                    ),
             )
             .child(status_bar(&p, count))
+            .when_some(menu, |d, pos| d.child(context_menu(self, cx, &p, pos)))
     }
 }
 
@@ -438,4 +465,93 @@ fn status_bar(p: &Palette, count: usize) -> impl IntoElement {
             env!("CARGO_PKG_VERSION")
         ))
         .child("Alt+鼠标 / Alt+方向键 由托盘版提供 · GUI 不占用热键")
+}
+
+/// 右键菜单：绝对定位在光标处；外层透明层负责点击任意处关闭。
+fn context_menu(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+    pos: crate::app::MenuPos,
+) -> impl IntoElement {
+    let panel = div()
+        .absolute()
+        .left(px(pos.x.min(1000.)))
+        .top(px(pos.y.min(700.)))
+        .w(px(184.))
+        .p_1()
+        .rounded(px(8.))
+        .bg(p.popover)
+        .border_1()
+        .border_color(p.border_strong)
+        .flex()
+        .flex_col()
+        .child(menu_item("ctx-center", "居中", p, state.click(cx, |this, _| {
+            this.apply_align("center");
+            this.close_menu();
+        })))
+        .child(menu_item("ctx-full", "整屏", p, state.click(cx, |this, _| {
+            this.apply_align("full");
+            this.close_menu();
+        })))
+        .child(menu_item("ctx-left", "贴左半屏", p, state.click(cx, |this, _| {
+            this.apply_align("left");
+            this.close_menu();
+        })))
+        .child(menu_item("ctx-right", "贴右半屏", p, state.click(cx, |this, _| {
+            this.apply_align("right");
+            this.close_menu();
+        })))
+        .child(div().h(px(1.)).my_1().bg(p.border))
+        .child(menu_item("ctx-top", "切换置顶", p, state.click(cx, |this, _| {
+            this.toggle_topmost();
+            this.close_menu();
+        })))
+        .child(menu_item("ctx-restore", "还原窗口", p, state.click(cx, |this, _| {
+            this.restore();
+            this.close_menu();
+        })));
+
+    div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .size_full()
+        .child(
+            // 点击空白处关闭
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this: &mut AppState, _ev: &MouseDownEvent, _w, cx| {
+                        this.close_menu();
+                        cx.notify();
+                    }),
+                ),
+        )
+        .child(panel)
+}
+
+fn menu_item(
+    id: &'static str,
+    label: &'static str,
+    p: &Palette,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> impl IntoElement {
+    let hover = p.hover;
+    div()
+        .id(id)
+        .px_3()
+        .h(px(30.))
+        .flex()
+        .items_center()
+        .rounded(px(4.))
+        .cursor_pointer()
+        .text_size(px(widgets::FONT_BASE))
+        .hover(move |d| d.bg(hover))
+        .on_click(on_click)
+        .child(label)
 }

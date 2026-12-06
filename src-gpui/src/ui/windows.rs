@@ -160,7 +160,25 @@ fn row_el(
         .cursor_pointer()
         .when(is_selected, |d| d.bg(p.accent_soft))
         .hover(|d| d.bg(p.hover))
-        .on_click(state.click(cx, move |s, _| s.select(hwnd)))
+        .active(move |d| d.bg(p.press))
+        // 单击选中；双击把目标窗口切到前台（Argus 双击条目的同构交互）
+        .on_click(cx.listener(move |this: &mut AppState, ev: &ClickEvent, _window, cx| {
+            this.select(hwnd);
+            if let ClickEvent::Mouse(m) = ev {
+                if m.down.click_count == 2 {
+                    winsnap_core::ops::activate_hwnd(hwnd);
+                }
+            }
+            cx.notify();
+        }))
+        // 右键：选中该行并在光标处打开菜单
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this: &mut AppState, ev: &MouseDownEvent, _window, cx| {
+                this.open_menu(f32::from(ev.position.x), f32::from(ev.position.y), hwnd);
+                cx.notify();
+            }),
+        )
         .child(
             div()
                 .flex()
