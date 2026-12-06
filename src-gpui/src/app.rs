@@ -589,6 +589,7 @@ impl AppState {
     }
 
     /// 当前窗口宽度（物理像素，用于窄窗适配）。
+    #[allow(dead_code)]
     pub fn window_width(&self) -> f32 {
         windows::own().map(|w| w.w as f32).unwrap_or(1200.0)
     }

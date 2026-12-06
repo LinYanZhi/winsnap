@@ -79,7 +79,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
         .flex()
         .flex_col()
         .items_center()
-        .gap_3()
+        .gap_4()
         .px(px(24.))
         .pt_2()
         .pb_4()
@@ -603,6 +603,7 @@ fn section(
                         .child(div().text_size(px(widgets::FONT_SMALL)).text_color(p.muted).child(desc.to_string())),
                 ),
         )
+        .child(div().h(px(1.)).w_full().bg(p.border).my_1())
         .child(body)
 }
 

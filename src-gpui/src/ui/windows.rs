@@ -58,7 +58,7 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .min_h_0()
                 .child(table(state, cx, p, &rows, selected))
                 // 字号 ≥140% 或窗口较窄时收起详情面板，把宽度让给列表
-                .when(widgets::font_scale() < 1.4 && state.window_width() >= 1080., |d| {
+                .when(widgets::font_scale() < 1.4, |d| {
                     d.child(detail(state, cx, p, selected_row))
                 }),
         )
@@ -186,7 +186,7 @@ fn row_el(
         .h(px(30.))
         .flex_shrink_0()
         .cursor_pointer()
-        .when(is_selected, |d| d.bg(p.accent_soft))
+        .when(is_selected, |d| d.bg(p.accent_soft).border_l_2().border_color(p.primary))
         .hover(|d| d.bg(p.hover))
         .active(move |d| d.bg(p.press))
         // 单击选中；双击把目标窗口切到前台（Argus 双击条目的同构交互）
@@ -215,7 +215,7 @@ fn row_el(
                 .gap_2()
                 .w(px(widgets::wscale(state.col_app)))
                 .flex_shrink_0()
-                .child(app_icon(state, &row.app, 16.))
+                .child(app_icon(state, &row.app, 18.))
                 .child(
                     div()
                         .min_w_0()
@@ -290,8 +290,22 @@ fn detail(
         None => div()
             .flex()
             .flex_col()
-            .gap_2()
-            .py_4()
+            .items_center()
+            .justify_center()
+            .flex_1()
+            .min_h(px(220.))
+            .gap_3()
+            .child(
+                div()
+                    .w(px(56.))
+                    .h(px(56.))
+                    .rounded_full()
+                    .bg(p.panel_alt)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(Icon::new(IconName::PanelRight).size(px(26.)).text_color(p.muted)),
+            )
             .child(
                 div()
                     .text_size(px(widgets::fs(widgets::FONT_BASE)))
@@ -302,7 +316,7 @@ fn detail(
                 div()
                     .text_size(px(widgets::fs(widgets::FONT_SMALL)))
                     .text_color(p.faint)
-                    .child("选中后可以置顶、还原、居中、整屏或贴左右半屏"),
+                    .child("选中后可置顶、还原、居中、整屏或贴左右半屏"),
             )
             .into_any_element(),
     };
