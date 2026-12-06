@@ -56,7 +56,10 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .flex_1()
                 .min_h_0()
                 .child(table(state, cx, p, &rows, selected))
-                .child(detail(state, cx, p, selected_row)),
+                // 字号 ≥140% 时收起详情面板，把宽度让给列表
+                .when(widgets::font_scale() < 1.4, |d| {
+                    d.child(detail(state, cx, p, selected_row))
+                }),
         )
         .child(div().text_size(px(widgets::fs(widgets::FONT_SMALL))).text_color(p.faint).child(status))
 }
@@ -109,10 +112,10 @@ fn table(
         .border_color(p.border)
         .text_size(px(widgets::fs(widgets::FONT_SMALL)))
         .text_color(p.muted)
-        .child(header_cell(state, cx, p, "应用", 0, Some(state.col_app), Some(0), false))
+        .child(header_cell(state, cx, p, "应用", 0, Some(widgets::wscale(state.col_app)), Some(0), false))
         .child(header_cell(state, cx, p, "标题", 1, None, Some(1), false))
-        .child(header_cell(state, cx, p, "位置", 2, Some(state.col_pos), None, true))
-        .child(header_cell(state, cx, p, "尺寸", 3, Some(state.col_size), Some(2), true))
+        .child(header_cell(state, cx, p, "位置", 2, Some(widgets::wscale(state.col_pos)), None, true))
+        .child(header_cell(state, cx, p, "尺寸", 3, Some(widgets::wscale(state.col_size)), Some(2), true))
         .child(div().w(px(80.)).flex_shrink_0().child("状态"));
 
     let mut list = div()
@@ -193,7 +196,7 @@ fn row_el(
                 .flex_row()
                 .items_center()
                 .gap_2()
-                .w(px(200.))
+                .w(px(widgets::wscale(state.col_app)))
                 .flex_shrink_0()
                 .child(app_icon(state, &row.app, 16.))
                 .child(
@@ -223,7 +226,7 @@ fn row_el(
         )
         .child(
             div()
-                .w(px(100.))
+                .w(px(widgets::wscale(state.col_pos)))
                 .flex_shrink_0()
                 .flex()
                 .justify_end()
@@ -234,7 +237,7 @@ fn row_el(
         )
         .child(
             div()
-                .w(px(92.))
+                .w(px(widgets::wscale(state.col_size)))
                 .flex_shrink_0()
                 .flex()
                 .justify_end()

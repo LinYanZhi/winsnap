@@ -25,6 +25,16 @@ pub fn fs(base: f32) -> f32 {
     base * font_scale()
 }
 
+/// 列宽随字号小幅增长（字号翻倍时不至于把标题列挤没）。
+pub fn wscale(v: f32) -> f32 {
+    v * (1.0 + (font_scale() - 1.0) * 0.5)
+}
+
+/// 固定高度的行随字号一起长（Argus 的 text_growth）。
+pub fn grow(height: f32, font: f32) -> f32 {
+    height + (fs(font) - font) * 1.4
+}
+
 /// 字号（Argus 阶梯）
 pub const FONT_TINY: f32 = 11.;
 pub const FONT_SMALL: f32 = 12.;

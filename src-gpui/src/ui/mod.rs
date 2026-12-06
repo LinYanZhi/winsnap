@@ -150,7 +150,7 @@ fn title_row(
         .flex()
         .flex_row()
         .w_full()
-        .h(px(TITLE_H))
+        .h(px(widgets::grow(TITLE_H, widgets::FONT_TITLE)))
         .flex_shrink_0()
         .child(
             div()

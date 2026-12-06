@@ -142,7 +142,13 @@ pub struct AppState {
 
 impl AppState {
     pub fn new(window: &mut Window, cx: &mut Context<Self>, start_page: Page) -> Self {
-        crate::ui::widgets::set_font_scale(Settings::load().font_scale_percent as f32 / 100.0);
+        let scale = std::env::args()
+            .position(|a| a == "--font-scale")
+            .and_then(|i| std::env::args().nth(i + 1))
+            .and_then(|s| s.parse::<f32>().ok())
+            .map(|p| p / 100.0)
+            .unwrap_or(Settings::load().font_scale_percent as f32 / 100.0);
+        crate::ui::widgets::set_font_scale(scale.clamp(0.9, 1.6));
         let search = cx.new(|cx| {
             InputState::new(window, cx).placeholder("搜索窗口、应用或 PID")
         });
@@ -600,7 +606,7 @@ impl AppState {
         let Some((col, start_x, start_w)) = self.col_drag else {
             return;
         };
-        let dx = x - start_x;
+        let dx = (x - start_x) / crate::ui::widgets::font_scale();
         let w = match col {
             0 => (start_w + dx).clamp(80.0, 600.0),
             1 => (start_w - dx).clamp(60.0, 400.0),
