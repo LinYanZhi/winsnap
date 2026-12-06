@@ -1,64 +1,86 @@
-//! Alt+鼠标拖拽（GUI 与托盘版一致的交互）：
-//! 低层鼠标钩子在 Alt 按住时吞掉左键，由我们自己移动窗口，并在松手时贴屏幕边缘。
+//! Alt+左键拖拽移动 / Alt+右键拖拽调整大小（与托盘版一致）。
 //!
-//! 为什么必须吞掉左键：不吞的话窗口会同时被系统原生拖动，出现「拖一下跳两下」。
+//! 结构照抄托盘版的成熟做法：**低层鼠标钩子只负责起点和吞事件**，
+//! 真正移动/改大小放在独立的轮询线程里（约 8ms 一次）。
+//! 不在钩子回调里直接 SetWindowPos —— 那里做窗口操作容易和系统拖动打架。
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MENU};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, VK_LBUTTON, VK_MENU, VK_RBUTTON,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
     CallNextHookEx, GetMessageW, GetWindowRect, GetWindowThreadProcessId, MSG, MSLLHOOKSTRUCT,
-    SetWindowsHookExW, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE,
+    SetWindowsHookExW, WH_MOUSE_LL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONDOWN,
+    WM_RBUTTONUP,
 };
 
 use crate::win32;
 
 const SNAP: i32 = 7;
+const MIN_W: i32 = 100;
+const MIN_H: i32 = 100;
 
 #[derive(Clone, Copy, Default)]
 struct Drag {
     active: bool,
+    /// 1 = 移动，2 = 调整大小
+    mode: u8,
     hwnd: isize,
     start_x: i32,
     start_y: i32,
-    win_l: i32,
-    win_t: i32,
-    win_w: i32,
-    win_h: i32,
+    l: i32,
+    t: i32,
+    r: i32,
+    b: i32,
+    /// 缩放方向（10..17，同托盘版）
+    ht: u32,
 }
 
 static DRAG: Mutex<Drag> = Mutex::new(Drag {
     active: false,
+    mode: 0,
     hwnd: 0,
     start_x: 0,
     start_y: 0,
-    win_l: 0,
-    win_t: 0,
-    win_w: 0,
-    win_h: 0,
+    l: 0,
+    t: 0,
+    r: 0,
+    b: 0,
+    ht: 0,
 });
-
 static ENABLED: Mutex<bool> = Mutex::new(true);
+static RELEASED: AtomicBool = AtomicBool::new(false);
 
-/// 开关拖拽（设置里的「Alt+拖拽」项）。
+/// 拖动/缩放开关（对应设置里的「屏幕吸附」）。
 pub fn set_enabled(on: bool) {
     *ENABLED.lock().unwrap() = on;
 }
 
-/// 安装低层鼠标钩子（阻塞在自己的消息循环里）。
+/// 安装鼠标钩子 + 轮询线程。
 pub fn spawn() -> bool {
-    std::thread::Builder::new()
-        .name("winsnap-drag".into())
+    let ok = std::thread::Builder::new()
+        .name("winsnap-drag-hook".into())
         .spawn(|| unsafe {
-            let hook = SetWindowsHookExW(WH_MOUSE_LL, Some(hook_proc), None, 0);
-            if hook.is_err() {
+            if SetWindowsHookExW(WH_MOUSE_LL, Some(hook_proc), None, 0).is_err() {
                 return;
             }
             let mut msg = MSG::default();
             while GetMessageW(&mut msg, None, 0, 0).as_bool() {}
         })
-        .is_ok()
+        .is_ok();
+    std::thread::Builder::new()
+        .name("winsnap-drag-poll".into())
+        .spawn(|| {
+            loop {
+                std::thread::sleep(std::time::Duration::from_millis(8));
+                poll_once();
+            }
+        })
+        .ok();
+    ok
 }
 
 unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
@@ -70,30 +92,27 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
         let (x, y) = (info.pt.x, info.pt.y);
         match wparam.0 as u32 {
             WM_LBUTTONDOWN => {
-                if alt_down() && *ENABLED.lock().unwrap() && begin(x, y) {
+                if alt_down() && *ENABLED.lock().unwrap() && begin(x, y, 1) {
+                    return LRESULT(1);
+                }
+            }
+            WM_RBUTTONDOWN => {
+                if alt_down() && *ENABLED.lock().unwrap() && begin(x, y, 2) {
                     return LRESULT(1);
                 }
             }
             WM_MOUSEMOVE => {
-                let d = DRAG.lock().unwrap();
-                if d.active {
-                    let nx = d.win_l + (x - d.start_x);
-                    let ny = d.win_t + (y - d.start_y);
-                    let (nx, ny) = snap(nx, ny, d.win_w, d.win_h);
-                    win32::move_window_to(HWND(d.hwnd as *mut _), nx, ny);
-                    drop(d);
+                if DRAG.lock().unwrap().active {
+                    // 拖拽期间吞掉移动，避免下面的窗口跟着动
                     return LRESULT(1);
                 }
             }
-            WM_LBUTTONUP => {
-                let mut d = DRAG.lock().unwrap();
-                if d.active {
-                    let nx = d.win_l + (x - d.start_x);
-                    let ny = d.win_t + (y - d.start_y);
-                    let (nx, ny) = snap(nx, ny, d.win_w, d.win_h);
-                    win32::move_window_to(HWND(d.hwnd as *mut _), nx, ny);
-                    *d = Drag::default();
-                    drop(d);
+            WM_LBUTTONUP | WM_RBUTTONUP => {
+                let mode = DRAG.lock().unwrap().mode;
+                let is_match = (wparam.0 as u32 == WM_LBUTTONUP && mode == 1)
+                    || (wparam.0 as u32 == WM_RBUTTONUP && mode == 2);
+                if is_match && DRAG.lock().unwrap().active {
+                    RELEASED.store(true, Ordering::Relaxed);
                     return LRESULT(1);
                 }
             }
@@ -107,13 +126,17 @@ fn alt_down() -> bool {
     unsafe { (GetAsyncKeyState(VK_MENU.0 as i32) as u16 & 0x8000) != 0 }
 }
 
-/// 命中窗口、记录起点；命中自己的窗口或桌面时返回 false（不接管）。
-fn begin(x: i32, y: i32) -> bool {
+fn button_down(left: bool) -> bool {
+    let vk = if left { VK_LBUTTON } else { VK_RBUTTON };
+    unsafe { (GetAsyncKeyState(vk.0 as i32) as u16 & 0x8000) != 0 }
+}
+
+/// 命中窗口并记录起点；命中自己的窗口时返回 false。
+fn begin(x: i32, y: i32, mode: u8) -> bool {
     let hwnd = win32::get_root_window(win32::window_from_point(x, y));
     if hwnd.0.is_null() {
         return false;
     }
-    // 不接管 winsnap 自己的窗口
     let mut pid = 0u32;
     unsafe {
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
@@ -125,41 +148,155 @@ fn begin(x: i32, y: i32) -> bool {
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return false;
     }
-    let w = rect.right - rect.left;
-    let h = rect.bottom - rect.top;
-    if w <= 0 || h <= 0 {
+    let (l, t, r, b) = (rect.left, rect.top, rect.right, rect.bottom);
+    if r - l <= 0 || b - t <= 0 {
         return false;
     }
+    let ht = if mode == 2 {
+        win32::resize_direction(x, y, l, t, r, b)
+    } else {
+        0
+    };
     let mut d = DRAG.lock().unwrap();
     *d = Drag {
         active: true,
+        mode,
         hwnd: hwnd.0 as isize,
         start_x: x,
         start_y: y,
-        win_l: rect.left,
-        win_t: rect.top,
-        win_w: w,
-        win_h: h,
+        l,
+        t,
+        r,
+        b,
+        ht,
     };
+    RELEASED.store(false, Ordering::Relaxed);
     true
 }
 
-/// 贴屏幕四边（阈值 7px，与托盘版一致）。
-fn snap(x: i32, y: i32, w: i32, h: i32) -> (i32, i32) {
-    let (sw, sh) = win32::screen_size();
+fn poll_once() {
+    let mut d = *DRAG.lock().unwrap();
+    if !d.active {
+        // 兜底：钩子没装成功时也能拖（与托盘版的轮询检测同构）
+        if alt_down() {
+            let (mx, my) = win32::get_cursor_pos();
+            if button_down(true) && *ENABLED.lock().unwrap() {
+                begin(mx, my, 1);
+            } else if button_down(false) && *ENABLED.lock().unwrap() {
+                begin(mx, my, 2);
+            }
+        }
+        return;
+    }
+    let released = RELEASED.load(Ordering::Relaxed)
+        || !alt_down()
+        || (d.mode == 1 && !button_down(true))
+        || (d.mode == 2 && !button_down(false));
+    if released {
+        d.active = false;
+        *DRAG.lock().unwrap() = d;
+        return;
+    }
+    let (mx, my) = win32::get_cursor_pos();
+    let dx = mx - d.start_x;
+    let dy = my - d.start_y;
+    if dx.abs() < 2 && dy.abs() < 2 {
+        return;
+    }
+    let hwnd = HWND(d.hwnd as *mut _);
+    if d.mode == 1 {
+        let (sw, sh) = win32::screen_size();
+        let (nx, ny) = snap_pos(d.l + dx, d.t + dy, d.r - d.l, d.b - d.t, sw, sh);
+        win32::move_window_to(hwnd, nx, ny);
+    } else {
+        let (nl, nt, nr, nb) = resize_edges(d.ht, d.l, d.t, d.r, d.b, dx, dy);
+        win32::set_window_pos(hwnd, nl, nt, nr - nl, nb - nt);
+    }
+}
+
+/// 移动时贴屏幕四边：距边 ≤7px 就贴上去。
+fn snap_pos(x: i32, y: i32, w: i32, h: i32, sw: i32, sh: i32) -> (i32, i32) {
     let mut nx = x;
     let mut ny = y;
-    if (x).abs() <= SNAP {
+    if nx.abs() <= SNAP {
         nx = 0;
-    } else if (sw - (x + w)).abs() <= SNAP {
+    } else if (sw - (nx + w)).abs() <= SNAP {
         nx = sw - w;
     }
-    if (y).abs() <= SNAP {
+    if ny.abs() <= SNAP {
         ny = 0;
-    } else if (sh - (y + h)).abs() <= SNAP {
+    } else if (sh - (ny + h)).abs() <= SNAP {
         ny = sh - h;
     }
     (nx, ny)
 }
 
+/// 按缩放方向（10..17）算新的四边。
+fn resize_edges(
+    ht: u32,
+    l: i32,
+    t: i32,
+    r: i32,
+    b: i32,
+    dx: i32,
+    dy: i32,
+) -> (i32, i32, i32, i32) {
+    let (mut nl, mut nt, mut nr, mut nb) = (l, t, r, b);
+    match ht {
+        10 => nl = l + dx,
+        11 => nr = r + dx,
+        12 => nt = t + dy,
+        13 => {
+            nl = l + dx;
+            nt = t + dy;
+        }
+        14 => {
+            nr = r + dx;
+            nt = t + dy;
+        }
+        15 => nb = b + dy,
+        16 => {
+            nl = l + dx;
+            nb = b + dy;
+        }
+        17 => {
+            nr = r + dx;
+            nb = b + dy;
+        }
+        _ => {}
+    }
+    if nr - nl < MIN_W {
+        nr = nl + MIN_W;
+    }
+    if nb - nt < MIN_H {
+        nb = nt + MIN_H;
+    }
+    (nl, nt, nr, nb)
+}
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn move_snaps_within_seven_pixels_only() {
+        assert_eq!(snap_pos(3, 3, 400, 300, 1920, 1080), (0, 0));
+        assert_eq!(snap_pos(20, 20, 400, 300, 1920, 1080), (20, 20));
+        assert_eq!(snap_pos(1920 - 400 - 5, 1080 - 300 - 5, 400, 300, 1920, 1080), (1520, 780));
+    }
+
+    #[test]
+    fn resize_moves_only_the_grabbed_edge() {
+        assert_eq!(resize_edges(11, 100, 100, 500, 400, 30, 0), (100, 100, 530, 400));
+        assert_eq!(resize_edges(10, 100, 100, 500, 400, 30, 0), (130, 100, 500, 400));
+        assert_eq!(resize_edges(15, 100, 100, 500, 400, 0, 30), (100, 100, 500, 430));
+        assert_eq!(resize_edges(13, 100, 100, 500, 400, 10, 10), (110, 110, 500, 400));
+    }
+
+    #[test]
+    fn resize_keeps_minimum_size() {
+        let (l, t, r, b) = resize_edges(11, 100, 100, 150, 150, -200, 0);
+        assert_eq!(r - l, MIN_W);
+        assert_eq!(b - t, MIN_H);
+    }
+}
