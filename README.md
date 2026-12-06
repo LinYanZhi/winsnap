@@ -16,6 +16,8 @@
 | 动画移动 | 开关切换，平滑 ease-out 动画 |
 | 开机自启 | 托盘菜单一键开关 |
 | 单例控制 | 多次启动自动接管旧实例 |
+| 配置持久化 | 托盘开关与默认间距保存到 `%APPDATA%\winsnap\settings.json`，重启后恢复 |
+| 布局预设 | 内置左右两分 / 三分 / 四宫格 / 主次 / 居中，可自定义区域并用 `--cmd layout apply` 套用窗口 |
 
 ## 快捷键
 
@@ -44,25 +46,61 @@
 
 ---
 
+## 命令行（--cmd）
+
+一次性窗口控制命令，供 AI / 脚本调用；stdout 输出 JSON，不启动托盘、用完即退。
+
+| 命令 | 说明 |
+|------|------|
+| `winsnap --cmd screen` | 屏幕与主显示器工作区尺寸 |
+| `winsnap --cmd list [--pid N] [--title S] [--top N]` | 列出可见窗口（hwnd 为十六进制） |
+| `winsnap --cmd snap --pid N\|--title S --align left\|right\|center\|full\|left-edge\|right-edge\|proportional [--scale N] [--gap N]` | 按对齐方式摆位 |
+| `winsnap --cmd restore --pid N\|--title S` | 还原最小化窗口 |
+| `winsnap --cmd topmost --hwnd HEX\|--pid N\|--title S [--action toggle\|on\|off]` | 切换窗口置顶 |
+| `winsnap --cmd settings [--set animate=on,snap-screen=off,snap-window=on,gap=8]` | 读取/修改设置 |
+| `winsnap --cmd layout list` | 列出内置 + 自定义布局 |
+| `winsnap --cmd layout show --name 三分` | 查看单个布局的区域 |
+| `winsnap --cmd layout apply --name 三分 --zone 1 --pid N` | 把窗口套进布局的第 N 个区域 |
+| `winsnap --cmd layout save --name 我的布局 --zones "0,0,0.5,1;0.5,0,0.5,1"` | 保存自定义布局（归一化坐标） |
+| `winsnap --cmd layout delete --name 我的布局` | 删除自定义布局（内置不可删） |
+
+退出码：`0` 成功；`1` 参数错误；`2` 窗口/布局不存在；`3` 置顶设置失败；`4` 写配置文件失败。
+
+> 布局区域用 0..1 的相对坐标描述，应用时映射到目标窗口所在显示器的工作区，因此同一份预设可跨分辨率、跨显示器复用。
+
+---
+
 ## 实现细节
 
 ### 整体架构
 
-```
-main.rs
-├── main()              入口，DPI 设置，定时器精度，单例控制
-├── run_interactive()    启动 rdev 监听线程 + 托盘线程 + 主轮询循环
-└── poll_mouse()        ~120Hz 鼠标状态轮询 + 拖拽/吸附逻辑
+工程分两层：托盘/交互外壳在 `src/`，窗口操作、几何计算、设置与布局在
+`crates/winsnap-core`（不依赖 UI 框架，GUI 版与将来的 MCP 复用同一套实现）。
 
-tray.rs                 系统托盘（图标、菜单、鼠标钩子、看门狗）
-keyboard.rs             rdev 键盘/滚轮事件分发
-anim.rs                 窗口移动动画线程
-snap.rs                 窗口吸附（屏幕 + 窗口边缘吸附）
-state.rs                全局原子状态与修饰键查询
-config.rs               Win32 API 封装（窗口操作、坐标、DWM）
-single.rs               单例控制（互斥体 + 进程接管）
-autostart.rs           开机自启（快捷方式 + 注册表）
-log.rs                 带颜色的日志辅助
+```
+crates/winsnap-core/      核心（托盘版与 GUI 版共用）
+├── win32.rs              Win32 API 封装（窗口操作、坐标、DWM、显示器）
+├── windows.rs            可见窗口枚举与按 pid/标题查找
+├── geometry.rs           九宫格 / 归一化区域 → 窗口帧矩形（纯函数，带单测）
+├── model.rs              Rect / FrameOffsets 类型与帧↔可视换算
+├── settings.rs           settings.json 读写（只存与默认值不同的项）
+├── layouts.rs            布局预设（内置 + 用户自定义）
+├── ops.rs                用例：查找 → 计算 → 摆位 / 置顶 / 还原
+├── topmost.rs            置顶窗口列表
+└── json.rs               CLI 输出的 JSON 转义
+
+src/                      托盘版 winsnap.exe
+├── main.rs               入口，DPI 设置，定时器精度，单例控制
+├── tray.rs               系统托盘（图标、菜单、鼠标钩子、看门狗）
+├── keyboard.rs           rdev 键盘/滚轮事件分发
+├── anim.rs               窗口移动动画线程
+├── snap.rs               窗口吸附（屏幕 + 窗口边缘吸附）
+├── cmd.rs                --cmd 参数解析与 JSON 输出（调用 winsnap-core）
+├── state.rs              全局原子状态与修饰键查询
+├── config.rs             兼容层：转导出 winsnap-core 的 win32
+├── single.rs             单例控制（互斥体 + 进程接管）
+├── autostart.rs          开机自启（快捷方式 + 注册表）
+└── log.rs                带颜色的日志辅助
 ```
 
 ### 鼠标拖拽实现
@@ -180,7 +218,7 @@ log.rs                 带颜色的日志辅助
 ## 构建
 
 ### 前置要求
-- Rust 1.80+（`rustc --version` 确认）
+- Rust 1.85+（edition 2024；`rustc --version` 确认）
 - Windows SDK（通过 `x86_64-pc-windows-msvc` 工具链自动安装）
 
 ### 编译
@@ -189,6 +227,11 @@ cargo build --release
 ```
 
 产物：`target/release/winsnap.exe`（约 400KB，单文件，无依赖）
+
+### 测试
+```bash
+cargo test -p winsnap-core   # 几何换算 / 设置读写 / 布局校验
+```
 
 ### 开发调试
 ```bash
@@ -218,7 +261,7 @@ winsnap.exe -l log.txt   # 将日志输出到文件
 ## 注意事项
 
 1. **Alt 键为全局触发键**：winsnap 使用 Alt 作为所有操作的修饰键，确保不会与目标应用的快捷键冲突
-2. **无配置文件**：所有配置（吸附开关、动画开关）仅存内存，关闭即丢失，重启恢复默认
+2. **配置文件**：`%APPDATA%\winsnap\settings.json` 保存托盘开关与默认间距（只写与默认值不同的项），`layouts.json` 保存自定义布局；删掉即恢复默认。托盘进程与 `--cmd` 共用同一份文件，同时修改时以最后一次写入为准
 3. **管理员权限**：无需管理员权限即可使用，但部分被 UAC 保护的窗口（如任务管理器）可能无法操作
 4. **杀软误报**：Rust 静态编译的原生程序可能被部分杀软标记，介意者可自行编译
 

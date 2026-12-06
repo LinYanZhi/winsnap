@@ -1,0 +1,47 @@
+# AGENTS.md
+
+给在本仓库工作的 AI 代理的规则与经验；面向人的说明在 `README.md`，不在这里重复。
+
+## 项目
+
+winsnap 是 Windows 窗口管理器：托盘版 `winsnap.exe`（轻量单文件，Alt+鼠标/键盘）+ 规划中的
+GUI 版 `winsnap-gui.exe`（GPUI）。两者共用 `crates/winsnap-core`，GUI 只做界面，不另起后端。
+
+## 分层规则
+
+- `crates/winsnap-core` 不依赖托盘/UI：`win32`（Win32 封装）、`windows`（枚举与查找）、
+  `geometry`（纯几何）、`settings`、`layouts`、`ops`（用例）、`topmost`、`json`。
+- 纯计算（矩形换算、区域映射）放 `geometry` / `layouts` 并配 `#[cfg(test)]` 单测；
+  需要 HWND 的放 `win32` / `windows` / `ops`。
+- 托盘壳（`src/tray.rs`、`main.rs`、`snap.rs` 等）只做交互：钩子、动画、菜单、看门狗。
+- 单文件超过 400 行先想拆分，不要继续堆。`src/tray.rs` 已接近上限。
+
+## CLI 输出是外部契约
+
+`--cmd` 的 JSON 字段（`hwnd`、`pid`、`title`、`rect`、`ok`、`count` 等）已被 AI / 脚本消费。
+改字段名或语义 → 同步 README 的命令表，并在 commit 里写明不兼容。
+新增能力优先扩展 `--cmd`，不要改动既有字段。
+
+## 配置
+
+- `settings.json` 只存与默认值不同的项：新增字段必须 `#[serde(default)]` + `skip_serializing_if`。
+- 读取端对缺失/损坏一律回落到默认值（旧版本写下的文件必须还能用）。
+- `layouts.json` 只存用户布局；内置预设写在代码里（`layouts::builtin()`）。
+- 路径固定 `%APPDATA%\winsnap\`，不要改成注册表。
+
+## 不要随手动的行为
+
+- 吸附手感（`SNAP_THRESHOLD = 7` / `SNAP_ESCAPE = 30`）、`windows::find` 的窗口挑选规则、
+  单例接管、托盘看门狗：改动会直接改变用户体感，先说明再改。
+- Alt 是唯一修饰键；新增快捷键要确认不与常见应用冲突。
+
+## 开发
+
+- 构建：`cargo build` / `cargo build --release`；测试：`cargo test -p winsnap-core`。
+- 手工冒烟 `--cmd`：`screen` → `list` → `layout apply`。程序是 Windows GUI 子系统，
+  从脚本调用要用重定向拿 stdout（PowerShell：`Start-Process -RedirectStandardOutput`）。
+- 发布前同步版本号：根 `Cargo.toml` 与 `crates/winsnap-core/Cargo.toml`。
+
+## 提交
+
+Conventional Commits，首行 ≤72 字符，正文含 `[why]:` 行（本项目惯例）。
