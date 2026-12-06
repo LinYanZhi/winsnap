@@ -54,11 +54,8 @@ static DRAG: Mutex<Drag> = Mutex::new(Drag {
 static ENABLED: Mutex<bool> = Mutex::new(true);
 static RELEASED: AtomicBool = AtomicBool::new(false);
 
-/// 调试日志（仅当设置了 WINSNAP_DRAG_LOG=1）：写 %TEMP%\winsnap-drag.log
+/// 调试日志：常驻写 %TEMP%\winsnap-drag.log
 fn log(msg: &str) {
-    if std::env::var_os("WINSNAP_DRAG_LOG").is_none() {
-        return;
-    }
     let Some(dir) = std::env::var_os("TEMP") else {
         return;
     };
@@ -164,6 +161,16 @@ fn begin(x: i32, y: i32, mode: u8) -> bool {
         return false;
     }
 
+    // 最大化窗口直接移动不会动，先还原
+    unsafe {
+        if windows::Win32::UI::WindowsAndMessaging::IsZoomed(hwnd).as_bool() {
+            let _ = windows::Win32::UI::WindowsAndMessaging::ShowWindow(
+                hwnd,
+                windows::Win32::UI::WindowsAndMessaging::SW_RESTORE,
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    }
     let mut rect = Default::default();
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return false;
