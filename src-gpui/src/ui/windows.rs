@@ -1,7 +1,7 @@
 //! 窗口页：指标卡 + 窗口表格 + 右侧详情/动作面板。
 
 use super::widgets::{self, Palette};
-use crate::app::{AppState, WindowRow};
+use crate::app::{AppState, TreeLead, WindowRow};
 use gpui_kit::assets::IconName as AssetIcon;
 use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::*;
@@ -142,19 +142,27 @@ fn table(
                 ));
                 if !collapsed {
                     for row in &group_rows {
-                        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd), 0));
+                        list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd), None, None));
                     }
                 }
             }
         }
         1 => {
-            for (depth, row) in state.tree_rows() {
-                list = list.child(row_el(state, cx, p, &row, selected == Some(row.hwnd), depth));
+            for tree_row in state.tree_rows() {
+                list = list.child(row_el(
+                    state,
+                    cx,
+                    p,
+                    &tree_row.row,
+                    selected == Some(tree_row.row.hwnd),
+                    Some(tree_row.depth),
+                    Some(tree_row.lead),
+                ));
             }
         }
         _ => {
             for row in state.filtered_rows() {
-                list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd), 0));
+                list = list.child(row_el(state, cx, p, row, selected == Some(row.hwnd), None, None));
             }
         }
     }
@@ -173,13 +181,55 @@ fn table(
         .child(list)
 }
 
+/// Argus 的树行折叠键（`cells.rs:1100-1130,1255-1261`）：18 的按钮、右箭头 12，
+/// 展开时转 90°；没有子进程的行用 14 的占位对齐。
+fn tree_lead(
+    lead: TreeLead,
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> AnyElement {
+    match lead {
+        TreeLead::Spacer => div().w(px(14.)).flex_shrink_0().into_any_element(),
+        TreeLead::Fold { pid, expanded } => {
+            let hover = p.hover;
+            let ink = p.fg;
+            div()
+                .id(SharedString::from(format!("tree-{pid}")))
+                .flex_shrink_0()
+                .w(px(18.))
+                .h(px(18.))
+                .mr(px(-4.))
+                .rounded(px(3.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(move |d| d.bg(hover).text_color(ink))
+                // 按下不传给行：折叠不会被行双击再翻一次（Argus 同款处理）
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(state.click(cx, move |this, _| this.toggle_tree(pid)))
+                .child(
+                    Icon::new(AssetIcon::ChevronRight)
+                        .size(px(12.))
+                        .text_color(p.muted)
+                        .when(expanded, |i| {
+                            i.rotate(gpui_kit::gpui::radians(std::f32::consts::FRAC_PI_2))
+                        }),
+                )
+                .into_any_element()
+        }
+    }
+}
+
 fn row_el(
     state: &AppState,
     cx: &mut Context<AppState>,
     p: &Palette,
     row: &WindowRow,
     is_selected: bool,
-    depth: u8,
+    depth: Option<u8>,
+    lead: Option<TreeLead>,
 ) -> impl IntoElement {
     let hwnd = row.hwnd;
     div()
@@ -188,7 +238,7 @@ fn row_el(
         .flex_row()
         .items_center()
         .gap_3()
-        .pl(px(10. + f32::from(depth) * 14.))
+        .pl(px(10. + f32::from(depth.unwrap_or(0)) * 20.))
         .pr(px(10.))
         .h(px(30.))
         .flex_shrink_0()
@@ -214,19 +264,6 @@ fn row_el(
                 cx.notify();
             }),
         )
-        // 进程树的层级引导（每深一层缩进 14）
-        .when(depth > 0, |d| {
-            d.child(
-                div()
-                    .w(px(12.))
-                    .h(px(12.))
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(Icon::new(AssetIcon::CornerDownRight).size(px(12.)).text_color(p.faint)),
-            )
-        })
         .child(
             div()
                 .flex()
@@ -235,6 +272,7 @@ fn row_el(
                 .gap_2()
                 .w(px(widgets::wscale(state.col_app)))
                 .flex_shrink_0()
+                .when_some(lead, |d, lead| d.child(tree_lead(lead, state, cx, p)))
                 .child(app_icon(state, &row.app, 18.))
                 .child(
                     div()

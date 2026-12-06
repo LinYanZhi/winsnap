@@ -350,3 +350,30 @@ UI 用 JSON 步骤文件驱动隐藏实例截图/断言（`tools/window-probe/st
 2. 每次改完做**双向 grep**：新值存在 + 旧值消失；任一条不过就是没改到。
 3. `cargo build` 通过只是门槛；UI 改动必须截图并与本文件逐项对照。
 4. 本文件没有的数值：先查 Argus 源码补表，**查不到就停**，不要用"看起来差不多"填充。
+
+---
+
+## 10.10 进程树（`NativeTable` 的树行）
+
+> 对应 Argus 进程页的「树」视图（`ProcessView::Tree`）。winsnap 的树节点是窗口所属进程，
+> 行本身仍是窗口；一个进程的多个窗口并排，子进程排在父进程所有窗口之后。
+
+| 项 | 值 | 证据 |
+|---|---|---|
+| 层级缩进 | 每层 **20**；名称单元自身左内边距 6（winsnap 对齐表头用 10） | `tables/cells.rs:1254` |
+| 折叠键 | **18×18**、圆角 3；`ChevronRight` **12**、`muted`；展开时旋转 **90°** | `tables/cells.rs:1103-1117` |
+| 折叠键悬停 | 底 `hover`、图标转 `ink` | `tables/cells.rs:1110` |
+| 折叠键间距 | `mr(-4)`，与后面的图标净距 14 | `tables/cells.rs:1258` |
+| 叶子占位 | 宽 **14**（与折叠键净宽一致） | `tables/cells.rs:1260` |
+| 折叠行为 | 折叠隐藏子进程；父进程自己的其它窗口仍显示 | `model/process_tree.rs:113-129` |
+| 默认状态 | Argus `tree_expanded` 默认空 = **全部折叠**；`open` 固定 false | `state.rs:25`、`tables/rows.rs:71`、`model.rs:800` |
+| 搜索时 | 匹配项及其祖先强制展开 | `model/process_tree.rs:71-86,114-115` |
+| 排序 | 每层单独排序，不跨层 | `model/process_tree.rs:119-128` |
+| 点击语义 | 折叠键 `mouse_down` 阻止冒泡，双击行不会再折一次 | `tables/cells.rs:1118-1129` |
+
+**winsnap 实现口径**：
+
+- 默认 **全部展开**（`tree_collapsed` 为空）。Argus 默认折叠；winsnap 的树节点少、且窗口是主要信息，
+  首次进入就展开才能看见层级。折叠状态只在本次运行内保存，不写 `settings.json`。
+- 父进程判定用 Toolhelp 的 `ppid`，只认「父进程自己有可见窗口」的直接父子关系（与 Argus 只认列表内父进程一致）。
+- 每个进程只在第一行画折叠键；同进程的后续窗口用 14 占位对齐，不重复画子进程。

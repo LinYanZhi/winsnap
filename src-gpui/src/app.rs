@@ -116,8 +116,10 @@ pub struct AppState {
     pub hotkey_edit: Option<(HotkeyField, Entity<InputState>)>,
     _search_sub: Subscription,
     pub rows: Vec<WindowRow>,
-    /// 完整的 pid → 父 pid 快照（进程树要跨过没有窗口的中间父进程）
+    /// 完整的 pid → 父 pid 快照（进程树只认有可见窗口的直接父子关系）
     pub proc_parents: std::collections::HashMap<u32, u32>,
+    /// 进程树里被折叠的 pid（默认全部展开；Argus 用展开集合，默认折叠）
+    pub tree_collapsed: std::collections::HashSet<u32>,
     pub selected: Option<isize>,
     pub settings: Settings,
     pub layouts: Vec<Layout>,
@@ -202,43 +204,64 @@ fn is_system_app(app: &str) -> bool {
     SYSTEM.iter().any(|s| s.eq_ignore_ascii_case(app))
 }
 
-/// 沿父进程链向上找最近的、自己有可见窗口的祖先；中间没有窗口的进程会被跳过。
-fn nearest_windowed_ancestor(
-    pid: u32,
-    parents: &std::collections::HashMap<u32, u32>,
-    windowed: &std::collections::HashSet<u32>,
-) -> Option<u32> {
-    let mut current = *parents.get(&pid)?;
-    let mut seen = std::collections::HashSet::new();
-    while current != 0 && current != pid && seen.insert(current) {
-        if windowed.contains(&current) {
-            return Some(current);
-        }
-        current = *parents.get(&current)?;
-    }
-    None
+/// 进程树一行前面的展开控件：可折叠节点，或与折叠键等宽的占位。
+#[derive(Clone, Copy)]
+pub enum TreeLead {
+    Fold { pid: u32, expanded: bool },
+    Spacer,
 }
 
-/// 深度优先展开一个进程节点：先该进程的窗口，再子进程。
-fn walk_tree(
+/// 进程树的一行：窗口行 + 缩进深度 + 前导控件。
+pub struct TreeRow {
+    pub depth: u8,
+    pub row: WindowRow,
+    pub lead: TreeLead,
+}
+
+/// 标记一个节点及其所有后代（不管是否折叠）。
+fn mark_reachable(
     pid: u32,
-    depth: u8,
-    by_pid: &std::collections::HashMap<u32, Vec<WindowRow>>,
     children: &std::collections::HashMap<u32, Vec<u32>>,
-    out: &mut Vec<(u8, WindowRow)>,
     seen: &mut std::collections::HashSet<u32>,
 ) {
     if !seen.insert(pid) {
         return;
     }
-    if let Some(rows) = by_pid.get(&pid) {
-        for row in rows {
-            out.push((depth, row.clone()));
-        }
-    }
     if let Some(kids) = children.get(&pid) {
         for kid in kids {
-            walk_tree(*kid, depth.saturating_add(1), by_pid, children, out, seen);
+            mark_reachable(*kid, children, seen);
+        }
+    }
+}
+
+/// 深度优先展开进程树：先本进程的窗口，再（未折叠时）子进程。
+fn walk_tree_node(
+    pid: u32,
+    depth: u8,
+    by_pid: &std::collections::HashMap<u32, Vec<WindowRow>>,
+    children: &std::collections::HashMap<u32, Vec<u32>>,
+    collapsed: &std::collections::HashSet<u32>,
+    out: &mut Vec<TreeRow>,
+    seen: &mut std::collections::HashSet<u32>,
+) {
+    if !seen.insert(pid) {
+        return;
+    }
+    let expanded = !collapsed.contains(&pid);
+    let has_children = children.get(&pid).is_some_and(|kids| !kids.is_empty());
+    if let Some(rows) = by_pid.get(&pid) {
+        for (index, row) in rows.iter().enumerate() {
+            let lead = if index == 0 && has_children {
+                TreeLead::Fold { pid, expanded }
+            } else {
+                TreeLead::Spacer
+            };
+            out.push(TreeRow { depth, row: row.clone(), lead });
+        }
+    }
+    if expanded && let Some(kids) = children.get(&pid) {
+        for kid in kids {
+            walk_tree_node(*kid, depth.saturating_add(1), by_pid, children, collapsed, out, seen);
         }
     }
 }
@@ -278,6 +301,7 @@ impl AppState {
             path_edit: None,
             rows: Vec::new(),
             proc_parents: std::collections::HashMap::new(),
+            tree_collapsed: std::collections::HashSet::new(),
             selected: None,
             settings: saved.clone(),
             layouts: LayoutStore::load().effective(),
@@ -470,8 +494,9 @@ impl AppState {
         out
     }
 
-    /// 按父进程关系展开成树：(缩进深度, 行)。同一进程的多个窗口在其子进程之前。
-    pub fn tree_rows(&self) -> Vec<(u8, WindowRow)> {
+    /// 进程树：每个进程只出现一次（第一行带折叠键），同进程的其余窗口紧随其后；
+    /// 子进程排在父进程所有窗口之后。折叠只隐藏子进程，不隐藏已有窗口。
+    pub fn tree_rows(&self) -> Vec<TreeRow> {
         use std::collections::{HashMap, HashSet};
         let mut by_pid: HashMap<u32, Vec<WindowRow>> = HashMap::new();
         let mut order: Vec<u32> = Vec::new();
@@ -485,23 +510,38 @@ impl AppState {
         let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
         let mut roots = Vec::new();
         for pid in &order {
-            match nearest_windowed_ancestor(*pid, &self.proc_parents, &pids) {
-                Some(parent) => children.entry(parent).or_default().push(*pid),
-                None => roots.push(*pid),
+            let parent = self.proc_parents.get(pid).copied().unwrap_or(0);
+            if parent != 0 && parent != *pid && pids.contains(&parent) {
+                children.entry(parent).or_default().push(*pid);
+            } else {
+                roots.push(*pid);
             }
         }
         let mut out = Vec::new();
-        let mut seen = HashSet::new();
-        for root in roots {
-            walk_tree(root, 0, &by_pid, &children, &mut out, &mut seen);
+        // 先按结构标出所有可达 pid（折叠只影响画不画，不影响归属），
+        // 再把没被任何根连到的环当作根，避免折叠后子树被当成根重复显示。
+        let mut reachable = HashSet::new();
+        for root in &roots {
+            mark_reachable(*root, &children, &mut reachable);
         }
-        // 父进程互相指向（pid 复用/异常链）时至少要显示出来
-        for pid in order {
-            if !seen.contains(&pid) {
-                walk_tree(pid, 0, &by_pid, &children, &mut out, &mut seen);
+        for pid in &order {
+            if !reachable.contains(pid) {
+                roots.push(*pid);
+                mark_reachable(*pid, &children, &mut reachable);
             }
         }
+        let mut seen = HashSet::new();
+        for root in roots {
+            walk_tree_node(root, 0, &by_pid, &children, &self.tree_collapsed, &mut out, &mut seen);
+        }
         out
+    }
+
+    /// 折叠 / 展开进程树的一个节点（只影响子进程，不影响本进程的其它窗口）。
+    pub fn toggle_tree(&mut self, pid: u32) {
+        if !self.tree_collapsed.remove(&pid) {
+            self.tree_collapsed.insert(pid);
+        }
     }
 
     /// 经过搜索过滤 + 分组折叠 + 排序后的窗口（应用名 / 标题 / PID）
