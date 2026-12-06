@@ -15,6 +15,7 @@ pub mod ops;
 pub mod paths;
 pub mod settings;
 pub mod shortcuts;
+pub mod system;
 pub mod topmost;
 #[cfg(windows)]
 pub mod tray_icon;

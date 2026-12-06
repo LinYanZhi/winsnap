@@ -90,6 +90,19 @@ pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> 
                 .overflow_y_scroll()
                 .child(section(
                     p,
+                    IconName::Palette,
+                    "外观",
+                    "主题立即切换，不需要重启",
+                    div().flex().flex_col().child(row(
+                        p,
+                        IconName::Palette,
+                        "主题",
+                        "跟随系统 / 浅色 / 深色",
+                        theme_segment(state, cx, p),
+                    )),
+                ))
+                .child(section(
+                    p,
                     IconName::Settings2,
                     "交互",
                     "Alt+鼠标与 Alt+方向键的行为",
@@ -549,4 +562,38 @@ fn keycap(p: &Palette, text: &str) -> impl IntoElement {
         .text_size(px(widgets::FONT_SMALL))
         .text_color(p.fg)
         .child(text.to_string())
+}
+/// 主题分段控件：跟随系统 / 浅色 / 深色
+fn theme_segment(
+    state: &AppState,
+    cx: &mut Context<AppState>,
+    p: &Palette,
+) -> impl IntoElement {
+    let current = state.settings.theme.clone();
+    let mut seg = div()
+        .flex()
+        .flex_row()
+        .gap_1()
+        .p_1()
+        .rounded(px(6.))
+        .bg(p.control)
+        .border_1()
+        .border_color(p.border);
+    for (value, label) in [("system", "跟随系统"), ("light", "浅色"), ("dark", "深色")] {
+        let active = current == value;
+        seg = seg.child(
+            div()
+                .id(SharedString::from(format!("theme-{value}")))
+                .px_2()
+                .py_1()
+                .rounded(px(4.))
+                .cursor_pointer()
+                .when(active, |d| d.bg(p.primary).text_color(p.on_accent))
+                .when(!active, |d| d.text_color(p.muted))
+                .hover(move |d| d.bg(if active { p.primary } else { p.hover }))
+                .on_click(state.click_ctx(cx, move |this, cx| this.set_theme(value, cx)))
+                .child(div().text_size(px(widgets::FONT_SMALL)).child(label)),
+        );
+    }
+    seg
 }

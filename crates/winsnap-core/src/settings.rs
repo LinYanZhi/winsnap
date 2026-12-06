@@ -41,6 +41,13 @@ pub struct Settings {
     /// 快捷键（显示/隐藏、置顶、暂停，以及方向键/九宫格/滚轮开关）
     #[serde(skip_serializing_if = "Shortcuts::is_default")]
     pub shortcuts: Shortcuts,
+    /// 界面主题：system / light / dark
+    #[serde(skip_serializing_if = "is_system_theme")]
+    pub theme: String,
+}
+
+fn is_system_theme(v: &String) -> bool {
+    v == "system"
 }
 
 impl Default for Settings {
@@ -54,6 +61,7 @@ impl Default for Settings {
             auto_refresh: true,
             show_minimized: false,
             shortcuts: Shortcuts::default(),
+            theme: "system".to_string(),
         }
     }
 }

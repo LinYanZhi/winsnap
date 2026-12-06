@@ -233,6 +233,7 @@ fn caption_button(
 fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
     use gpui_kit::assets::IconName as AssetIcon;
     let on = state.settings.gui_on_top;
+    let flash = Hsla { a: 0.30, ..p.primary };
     div()
         .id("caption-on-top")
         .flex_shrink_0()
@@ -251,6 +252,20 @@ fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl
             Icon::new(AssetIcon::Pin)
                 .size(px(14.))
                 .text_color(if on { p.primary } else { p.fg }),
+        )
+        // 切换瞬间的强调色脉冲（250 ms，和 Argus 的图标动效同量级）
+        .child(
+            div()
+                .absolute()
+                .top_0()
+                .left_0()
+                .size_full()
+                .rounded(px(widgets::RADIUS_CONTROL))
+                .with_animation(
+                    SharedString::from(format!("pin-flash-{on}")),
+                    Animation::new(Duration::from_millis(250)).with_easing(widgets::ease_move()),
+                    move |el, t| el.bg(Hsla { a: 0.30 * (1.0 - t), ..flash }),
+                ),
         )
 }
 

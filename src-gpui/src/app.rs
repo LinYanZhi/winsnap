@@ -355,6 +355,21 @@ impl AppState {
         self.save_settings();
     }
 
+    /// 切换主题：system / light / dark，立即生效并写回 settings.json。
+    pub fn set_theme(&mut self, value: &str, cx: &mut Context<Self>) {
+        self.settings.theme = value.to_string();
+        self.save_settings();
+        crate::theme_setup::apply(cx, crate::theme_setup::is_dark(value));
+        self.status = format!(
+            "主题：{}",
+            match value {
+                "light" => "浅色",
+                "dark" => "深色",
+                _ => "跟随系统",
+            }
+        );
+    }
+
     fn save_settings(&mut self) {
         self.status = match self.settings.save() {
             Ok(()) => "已保存到 settings.json".to_string(),

@@ -47,31 +47,59 @@ pub struct Palette {
 
 impl Palette {
     pub fn of(cx: &App) -> Self {
-        let primary: Hsla = rgb(0x4cc2ff).into();
-        let _ = cx.theme(); // 组件（Switch/Input）仍用主题；我们的令牌单独定义
-        Self {
-            bg: rgb(0x202020).into(),
-            panel: Hsla { a: 0.035, ..rgb(0xffffff).into() },  // 白 3.5%（叠在 Mica 上）
-            panel_alt: Hsla { a: 0.06, ..rgb(0xffffff).into() },
-            control: Hsla { a: 0.06, ..rgb(0xffffff).into() },
-            hover: Hsla { a: 0.045, ..rgb(0xffffff).into() },
-            press: Hsla { a: 0.03, ..rgb(0xffffff).into() },
-            border: Hsla { a: 0.07, ..rgb(0xffffff).into() },
-            border_strong: Hsla { a: 0.12, ..rgb(0xffffff).into() },
-            fg: rgb(0xf1f2f6).into(),
-            muted: rgb(0xa9adbb).into(),
-            faint: rgb(0x6f7384).into(),
-            primary,
-            accent: rgb(0x2a2a2a).into(),
-            accent_soft: Hsla { a: 0.15, ..primary },
-            accent_faint: Hsla { a: 0.30, ..primary },
-            on_accent: rgb(0x00213b).into(),
-            danger: rgb(0xff6a5c).into(),
-            on_danger: rgb(0x2a0400).into(),
-            window_red: rgb(0xc42b1c).into(),
-            success: rgb(0x4fd18b).into(),
-            warning: rgb(0xf4b446).into(),
-            transparent: Hsla { a: 0.0, ..rgb(0xffffff).into() },
+        let dark = cx.theme().mode.is_dark();
+        if dark {
+            let primary: Hsla = rgb(0x4cc2ff).into();
+            Self {
+                bg: rgb(0x202020).into(),
+                panel: Hsla { a: 0.035, ..rgb(0xffffff).into() },
+                panel_alt: Hsla { a: 0.06, ..rgb(0xffffff).into() },
+                control: Hsla { a: 0.06, ..rgb(0xffffff).into() },
+                hover: Hsla { a: 0.045, ..rgb(0xffffff).into() },
+                press: Hsla { a: 0.03, ..rgb(0xffffff).into() },
+                border: Hsla { a: 0.07, ..rgb(0xffffff).into() },
+                border_strong: Hsla { a: 0.12, ..rgb(0xffffff).into() },
+                fg: rgb(0xf1f2f6).into(),
+                muted: rgb(0xa9adbb).into(),
+                faint: rgb(0x6f7384).into(),
+                primary,
+                accent: rgb(0x2a2a2a).into(),
+                accent_soft: Hsla { a: 0.15, ..primary },
+                accent_faint: Hsla { a: 0.30, ..primary },
+                on_accent: rgb(0x00213b).into(),
+                danger: rgb(0xff6a5c).into(),
+                on_danger: rgb(0x2a0400).into(),
+                window_red: rgb(0xc42b1c).into(),
+                success: rgb(0x4fd18b).into(),
+                warning: rgb(0xf4b446).into(),
+                transparent: Hsla { a: 0.0, ..rgb(0xffffff).into() },
+            }
+        } else {
+            let primary: Hsla = rgb(0x0067c0).into();
+            Self {
+                bg: rgb(0xf3f3f3).into(),
+                panel: Hsla { a: 0.50, ..rgb(0xffffff).into() },
+                panel_alt: Hsla { a: 0.78, ..rgb(0xffffff).into() },
+                control: Hsla { a: 0.72, ..rgb(0xffffff).into() },
+                hover: Hsla { a: 0.04, ..rgb(0x000000).into() },
+                press: Hsla { a: 0.07, ..rgb(0x000000).into() },
+                border: Hsla { a: 0.075, ..rgb(0x000000).into() },
+                border_strong: Hsla { a: 0.14, ..rgb(0x000000).into() },
+                fg: rgb(0x1b1c22).into(),
+                muted: rgb(0x5b5f6d).into(),
+                faint: rgb(0x8e92a0).into(),
+                primary,
+                accent: rgb(0xededed).into(),
+                accent_soft: Hsla { a: 0.15, ..primary },
+                accent_faint: Hsla { a: 0.30, ..primary },
+                on_accent: rgb(0xffffff).into(),
+                danger: rgb(0xc42b1c).into(),
+                on_danger: rgb(0xffffff).into(),
+                window_red: rgb(0xc42b1c).into(),
+                success: rgb(0x1f9d55).into(),
+                warning: rgb(0xc27a00).into(),
+                transparent: Hsla { a: 0.0, ..rgb(0x000000).into() },
+            }
         }
     }
 }
