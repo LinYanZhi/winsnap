@@ -109,6 +109,11 @@ pub fn apply_zone_hwnd(hwnd: isize, zone: Zone) -> Result<(Rect, bool), OpsError
 }
 
 /// 把窗口切到前台（双击列表行用）：先还原，再激活。
+/// 读窗口矩形（GUI 记录自身位置用）。
+pub fn window_rect(hwnd: isize) -> (i32, i32, i32, i32) {
+    win32::get_window_rect(as_hwnd(hwnd))
+}
+
 pub fn activate_hwnd(hwnd: isize) {
     use windows::Win32::UI::WindowsAndMessaging::{SW_SHOW, SetForegroundWindow, ShowWindow};
     let h = as_hwnd(hwnd);

@@ -92,10 +92,14 @@ impl Render for AppState {
                 if this.col_drag.is_some() {
                     this.drag_col(f32::from(ev.position.x));
                     cx.notify();
+                } else if this.drawing {
+                    this.draw_point(f32::from(ev.position.x), f32::from(ev.position.y));
+                    cx.notify();
                 }
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, cx| {
                 this.end_col_drag();
+                this.finish_draw();
                 cx.notify();
             }))
             .on_action(cx.listener(|this, _: &crate::app::ActivateSelected, _, cx| {

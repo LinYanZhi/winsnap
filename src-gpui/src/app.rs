@@ -136,8 +136,27 @@ pub struct AppState {
 
     /// 右键菜单位置（窗口坐标）
     pub menu: Option<MenuPos>,
+    /// 布局绘制模式（拖拽画分区）
+    pub drawing: bool,
+    pub draw_start: Option<(f32, f32)>,
+    pub draw_now: Option<(f32, f32)>,
     /// 折叠的分组（按应用名）
     pub collapsed: std::collections::HashSet<String>,
+}
+
+pub(crate) fn dlog(msg: &str) {
+    if std::env::var_os("WINSNAP_DRAW_LOG").is_none() {
+        return;
+    }
+    let Some(dir) = std::env::var_os("TEMP") else {
+        return;
+    };
+    let mut p = std::path::PathBuf::from(dir);
+    p.push("winsnap-draw.log");
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+        use std::io::Write;
+        let _ = writeln!(f, "{msg}");
+    }
 }
 
 impl AppState {
@@ -191,6 +210,9 @@ impl AppState {
             },
             zone_sel: None,
             collapsed: std::collections::HashSet::new(),
+            drawing: false,
+            draw_start: None,
+            draw_now: None,
         };
         state.reload_windows();
 
@@ -203,6 +225,7 @@ impl AppState {
                         if this.settings.auto_refresh {
                             this.reload_windows();
                         }
+                        this.save_window_bounds();
                         cx.notify();
                     })
                     .is_ok();
@@ -514,6 +537,27 @@ impl AppState {
         }
     }
 
+    /// 记住窗口位置与大小（最大化时不记）。
+    pub fn save_window_bounds(&mut self) {
+        let Some(win) = windows::own() else {
+            return;
+        };
+        let (l, t, r, b) = winsnap_core::ops::window_rect(win.hwnd);
+        let (sw, _) = winsnap_core::win32::screen_size();
+        if r - l >= sw {
+            return;
+        }
+        let (w, h) = (r - l, b - t);
+        if (l, t, w, h) == (self.settings.win_x, self.settings.win_y, self.settings.win_w, self.settings.win_h) {
+            return;
+        }
+        self.settings.win_x = l;
+        self.settings.win_y = t;
+        self.settings.win_w = w;
+        self.settings.win_h = h;
+        self.save_settings();
+    }
+
     pub fn adjust_gap(&mut self, delta: i32) {
         self.settings.gap = (self.settings.gap + delta).clamp(0, 64);
         self.save_settings();
@@ -553,19 +597,77 @@ impl AppState {
         self.status = "分区已保存到布局".to_string();
     }
 
-    /// 新增一个默认分区（0.3×0.3）。
-    pub fn add_zone(&mut self) {
+    /// 进入绘制模式：在画布上拖拽画分区。
+    pub fn start_draw(&mut self) {
+        dlog("start_draw");
+        self.drawing = true;
+        self.draw_start = None;
+        self.draw_now = None;
+        self.status = "在画布上拖拽出一个分区".to_string();
+    }
+
+    /// 两点绘制：第一次点击定起点，第二次点击定终点并落库。
+    pub fn draw_click(&mut self, x: f32, y: f32) {
+        if !self.drawing {
+            return;
+        }
+        if self.draw_start.is_none() {
+            self.draw_start = Some((x, y));
+            self.draw_now = Some((x, y));
+            self.status = "再点一下分区的对角".to_string();
+        } else {
+            self.draw_now = Some((x, y));
+            self.finish_draw();
+        }
+    }
+
+    /// 记录拖拽点（窗口坐标）。
+    pub fn draw_point(&mut self, x: f32, y: f32) {
+        dlog(&format!("draw_point {x},{y}"));
+        if !self.drawing {
+            return;
+        }
+        if self.draw_start.is_none() {
+            self.draw_start = Some((x, y));
+        }
+        self.draw_now = Some((x, y));
+    }
+
+    /// 松手：把拖出来的矩形存成分区。
+    pub fn finish_draw(&mut self) {
+        // 点按钮后松手时还没在画布上按下，继续等绘制
+        if !self.drawing || self.draw_start.is_none() {
+            return;
+        }
+        dlog(&format!(
+            "finish start={:?} now={:?} bounds={:?}",
+            self.draw_start,
+            self.draw_now,
+            crate::ui::layouts::canvas_bounds()
+        ));
+        self.drawing = false;
+        let (Some(a), Some(b)) = (self.draw_start.take(), self.draw_now.take()) else {
+            return;
+        };
+        let Some((cx, cy, cw, ch)) = crate::ui::layouts::canvas_bounds() else {
+            self.status = "画布还没准备好，再试一次".to_string();
+            return;
+        };
+        let clamp = |v: f32| v.clamp(0.0, 1.0) as f64;
+        let x0 = clamp((a.0.min(b.0) - cx) / cw);
+        let y0 = clamp((a.1.min(b.1) - cy) / ch);
+        let x1 = clamp((a.0.max(b.0) - cx) / cw);
+        let y1 = clamp((a.1.max(b.1) - cy) / ch);
+        let (w, h) = (x1 - x0, y1 - y0);
+        if w < 0.05 || h < 0.05 {
+            self.status = "分区太小，已忽略".to_string();
+            return;
+        }
         let Some(layout) = self.layouts.get(self.layout_sel).cloned() else {
             return;
         };
         let mut layout = layout;
-        let n = layout.zones.len() as f64;
-        layout.zones.push(Zone {
-            x: (0.05 * n).min(0.6),
-            y: (0.05 * n).min(0.6),
-            w: 0.3,
-            h: 0.3,
-        });
+        layout.zones.push(Zone { x: x0, y: y0, w, h });
         if layout.validate().is_err() {
             return;
         }
@@ -575,7 +677,7 @@ impl AppState {
         }
         self.zone_sel = Some(layout.zones.len() - 1);
         self.layouts[self.layout_sel] = layout;
-        self.status = "已新增分区".to_string();
+        self.status = format!("新增分区 {}×{}", (w * 100.0).round(), (h * 100.0).round());
     }
 
     /// 删除选中分区（至少保留一个）。

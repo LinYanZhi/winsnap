@@ -5,7 +5,16 @@ use crate::app::AppState;
 use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
+use std::sync::Mutex;
 use winsnap_core::layouts::Layout;
+
+/// 画布在窗口里的位置（由 prepaint 回调写入）
+static CANVAS: Mutex<Option<(f32, f32, f32, f32)>> = Mutex::new(None);
+
+/// 供拖拽画分区读取画布矩形。
+pub fn canvas_bounds() -> Option<(f32, f32, f32, f32)> {
+    *CANVAS.lock().unwrap()
+}
 
 pub fn render(state: &mut AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
     let layouts = state.layouts.clone();
@@ -181,6 +190,27 @@ fn canvas(
         .w_full()
         .flex_1()
         .min_h(px(240.))
+        .child(div().absolute().top_0().left_0().size_full())
+        .on_children_prepainted(|children, _window, _cx| {
+            if let Some(b) = children.first() {
+                *CANVAS.lock().unwrap() = Some((
+                    f32::from(b.origin.x),
+                    f32::from(b.origin.y),
+                    f32::from(b.size.width),
+                    f32::from(b.size.height),
+                ));
+            }
+        })
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(|this: &mut AppState, ev: &MouseDownEvent, _w, cx| {
+                if this.drawing {
+                    this.draw_start = Some((f32::from(ev.position.x), f32::from(ev.position.y)));
+                    this.draw_now = this.draw_start;
+                    cx.notify();
+                }
+            }),
+        )
         .overflow_hidden()
         .rounded(px(widgets::RADIUS_CARD))
         .bg(p.bg)
@@ -202,7 +232,38 @@ fn canvas(
                 .bg(p.panel)
                 .cursor_pointer()
                 .hover(|d| d.bg(p.accent))
-                .on_click(state.click(cx, move |s, _| s.apply_zone(zone)))
+                .on_click(cx.listener(move |s: &mut AppState, ev: &ClickEvent, _w, cx| {
+                    if s.drawing {
+                        if let ClickEvent::Mouse(m) = ev {
+                            s.draw_click(
+                                f32::from(m.up.position.x),
+                                f32::from(m.up.position.y),
+                            );
+                        }
+                    } else {
+                        s.apply_zone(zone);
+                    }
+                    cx.notify();
+                }))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this: &mut AppState, ev: &MouseDownEvent, _w, cx| {
+                        if this.drawing {
+                            this.draw_start =
+                                Some((f32::from(ev.position.x), f32::from(ev.position.y)));
+                            this.draw_now = this.draw_start;
+                            cx.notify();
+                        }
+                    }),
+                )
+                .on_mouse_up(
+                    MouseButton::Left,
+                    cx.listener(|this: &mut AppState, _ev: &MouseUpEvent, _w, cx| {
+                        crate::app::dlog("zone mouse up");
+                        this.finish_draw();
+                        cx.notify();
+                    }),
+                )
                 .child(
                     div()
                         .p_3()
@@ -228,6 +289,30 @@ fn canvas(
                         ),
                 ),
         );
+    }
+
+    // 绘制模式：把拖出来的矩形显示成预览
+    if state.drawing {
+        if let (Some(a), Some(b), Some((ox, oy, cw, ch))) =
+            (state.draw_start, state.draw_now, canvas_bounds())
+        {
+            let x0 = ((a.0.min(b.0) - ox) / cw).clamp(0.0, 1.0);
+            let y0 = ((a.1.min(b.1) - oy) / ch).clamp(0.0, 1.0);
+            let w = ((a.0.max(b.0) - a.0.min(b.0)) / cw).clamp(0.0, 1.0);
+            let h = ((a.1.max(b.1) - a.1.min(b.1)) / ch).clamp(0.0, 1.0);
+            canvas = canvas.child(
+                div()
+                    .absolute()
+                    .left(relative(x0))
+                    .top(relative(y0))
+                    .w(relative(w.max(0.01)))
+                    .h(relative(h.max(0.01)))
+                    .rounded(px(4.))
+                    .border_1()
+                    .border_color(p.primary)
+                    .bg(p.accent_soft),
+            );
+        }
     }
 
     div()
@@ -380,10 +465,10 @@ fn zone_editor(
                 .child(widgets::icon_button(
                     "zone-add",
                     IconName::Plus,
-                    "新增分区",
+                    "拖拽画分区",
                     false,
                     p,
-                    state.click(cx, |this, _| this.add_zone()),
+                    state.click(cx, |this, _| this.start_draw()),
                 ))
                 .child(widgets::icon_button(
                     "zone-del",

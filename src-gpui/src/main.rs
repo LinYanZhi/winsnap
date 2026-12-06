@@ -22,10 +22,11 @@ fn main() {
         .run(|cx| {
             gpui_kit::init(cx);
             // 主题：settings 里的 system / light / dark；--theme 可临时覆盖（不落盘）
+            let saved = Settings::load();
             let theme_setting = std::env::args()
                 .position(|a| a == "--theme")
                 .and_then(|i| std::env::args().nth(i + 1))
-                .unwrap_or_else(|| Settings::load().theme);
+                .unwrap_or_else(|| saved.theme.clone());
             theme_setup::apply(cx, theme_setup::is_dark(&theme_setting));
 
             // 键盘交互（对齐 Argus：Ctrl+Tab 切页、Ctrl+1-3、Ctrl+F 搜索、方向键、Enter）
@@ -61,8 +62,8 @@ fn main() {
                 focus: !no_activate,
                 window_min_size: Some(size(px(980.), px(640.))),
                 window_bounds: Some(WindowBounds::Windowed(Bounds {
-                    origin: point(px(240.), px(120.)),
-                    size: size(px(1180.), px(780.)),
+                    origin: point(px(saved.win_x as f32), px(saved.win_y as f32)),
+                    size: size(px(saved.win_w as f32), px(saved.win_h as f32)),
                 })),
                 window_background: WindowBackgroundAppearance::Blurred,
                 titlebar: Some(TitlebarOptions {
