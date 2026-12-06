@@ -13,7 +13,6 @@ use std::time::Duration;
 
 use crate::app::{AppState, Flag, Page};
 use gpui_kit::component::input::Input;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Icon, IconName};
 use gpui_kit::prelude::*;
 use gpui_kit::*;
@@ -184,8 +183,9 @@ fn caption_buttons(
             "caption-min",
             WindowControlArea::Min,
             IconName::WindowMinimize,
-            p,
-            false,
+            p.accent,
+            p.fg,
+            p.fg,
         ))
         .child(caption_button(
             "caption-max",
@@ -195,15 +195,17 @@ fn caption_buttons(
             } else {
                 IconName::WindowMaximize
             },
-            p,
-            false,
+            p.accent,
+            p.fg,
+            p.fg,
         ))
         .child(caption_button(
             "caption-close",
             WindowControlArea::Close,
             IconName::WindowClose,
-            p,
-            true,
+            p.danger,
+            white(),
+            p.fg,
         ))
 }
 
@@ -211,10 +213,10 @@ fn caption_button(
     id: &'static str,
     area: WindowControlArea,
     glyph: IconName,
-    p: &Palette,
-    danger: bool,
+    hover_bg: Hsla,
+    hover_fg: Hsla,
+    ink: Hsla,
 ) -> impl IntoElement {
-    let hover = if danger { p.danger } else { p.accent };
     div()
         .id(id)
         .flex_shrink_0()
@@ -223,14 +225,8 @@ fn caption_button(
         .flex()
         .items_center()
         .justify_center()
-        .text_color(if danger { p.fg } else { p.fg })
-        .hover(move |d| {
-            if danger {
-                d.bg(hover).text_color(white())
-            } else {
-                d.bg(hover)
-            }
-        })
+        .text_color(ink)
+        .hover(move |d| d.bg(hover_bg).text_color(hover_fg))
         .window_control_area(area)
         .child(Icon::new(glyph).size(px(14.)))
 }
@@ -238,7 +234,6 @@ fn caption_button(
 fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl IntoElement {
     use gpui_kit::assets::IconName as AssetIcon;
     let on = state.settings.gui_on_top;
-    let title = if on { "取消置顶" } else { "始终置顶" };
     div()
         .id("caption-on-top")
         .flex_shrink_0()
@@ -248,10 +243,8 @@ fn pin_button(state: &AppState, cx: &mut Context<AppState>, p: &Palette) -> impl
         .items_center()
         .justify_center()
         .text_color(p.fg)
+        .cursor_pointer()
         .hover(move |d| d.bg(p.accent))
-        .tooltip(move |window, cx| Tooltip::new(title).build(window, cx))
-        // 点图钉不能开始拖窗口（Argus 同样 stop_propagation）
-        .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_click(state.click(cx, |this, _| {
             this.set_flag(Flag::GuiOnTop, !this.settings.gui_on_top);
         }))

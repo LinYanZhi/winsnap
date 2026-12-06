@@ -473,6 +473,15 @@ pub fn set_topmost(hwnd: HWND, on: bool) -> bool {
     ok
 }
 
+/// 把窗口压到最底层（不移动、不改尺寸、不激活），用于 `--no-activate` 启动。
+pub fn send_to_bottom(hwnd: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        HWND_BOTTOM, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos,
+    };
+    unsafe {
+        let _ = SetWindowPos(hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
+}
 /// 枚举当前所有可见顶层窗口（含置顶状态、标题、进程名），供托盘二级菜单展示。
 /// 跳过无标题/极小尺寸的窗口（托盘图标、工具窗口）。
 pub fn enum_visible_windows() -> Vec<WindowInfo> {

@@ -29,7 +29,11 @@ fn main() {
             .and_then(app::Page::from_arg)
             .unwrap_or(app::Page::Windows);
 
+        // --no-activate：以不抢焦点的方式出现（用于自动启动/截图核对）
+        let no_activate = std::env::args().any(|a| a == "--no-activate");
+
         let options = WindowOptions {
+            focus: !no_activate,
             window_min_size: Some(size(px(980.), px(640.))),
             window_bounds: Some(WindowBounds::Windowed(Bounds {
                 origin: point(px(240.), px(120.)),
