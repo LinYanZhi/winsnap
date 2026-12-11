@@ -82,7 +82,7 @@ pub fn spawn_tray() {
             let class_name = w!("winsnap_tray_window");
 
             // 载入嵌入的自定义箭头图标（winres 默认资源 ID 为 1）
-            let app_icon = LoadIconW(hinstance, PCWSTR(1 as *const u16))
+            let app_icon = LoadIconW(hinstance, PCWSTR(std::ptr::dangling::<u16>()))
                 .unwrap_or_default();
 
             let wc = WNDCLASSEXW {
@@ -292,8 +292,8 @@ unsafe extern "system" fn tray_wnd_proc(
                                 }
                             }
                             // 全部取消置顶（仅当有置顶窗口时显示）
-                            if topmost_count() > 0 {
-                                if let Err(e) = AppendMenuW(
+                            if topmost_count() > 0
+                                && let Err(e) = AppendMenuW(
                                     menu,
                                     MF_STRING,
                                     ID_TRAY_TOPMOST_UNCHECKALL as usize,
@@ -301,7 +301,6 @@ unsafe extern "system" fn tray_wnd_proc(
                                 ) {
                                     eprintln!("AppendMenuW 失败: {e}");
                                 }
-                            }
                             if let Err(e) = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null()) {
                                 eprintln!("AppendMenuW 失败: {e}");
                             }
@@ -524,7 +523,7 @@ fn center_all_windows() {
                 }
                 // 跳过没有标题栏的窗口（托盘窗口、工具窗口等）
                 let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-                if style & (WS_CAPTION.0 as u32) == 0 {
+                if style & WS_CAPTION.0 == 0 {
                     return BOOL(1);
                 }
                 // 获取窗口大小
@@ -632,7 +631,7 @@ fn make_gray_icon(color_icon: HICON) -> HICON {
             let r = (*p >> 16) & 0xFF;
             let g = (*p >> 8) & 0xFF;
             let b = *p & 0xFF;
-            let gray = ((r as u32 * 77 + g as u32 * 150 + b as u32 * 29) >> 8) & 0xFF;
+            let gray = ((r * 77 + g * 150 + b * 29) >> 8) & 0xFF;
             *p = (a << 24) | (gray << 16) | (gray << 8) | gray;
         }
 
@@ -644,10 +643,7 @@ fn make_gray_icon(color_icon: HICON) -> HICON {
             hbmColor: dib,
             hbmMask: info.hbmMask,
         };
-        let gray_icon = match CreateIconIndirect(&ii) {
-            Ok(g) => g,
-            Err(_) => HICON::default(),
-        };
+        let gray_icon = CreateIconIndirect(&ii).unwrap_or_default();
 
         let _ = DeleteObject(dib);
             let _ = DeleteObject(info.hbmColor);
@@ -673,7 +669,7 @@ fn update_tray_icon() {
 
         // 彩色图标从资源重新加载（LoadIcon 返回共享句柄，无需销毁）
         let hinstance = GetModuleHandleW(None).unwrap_or_default();
-        let color_icon = LoadIconW(hinstance, PCWSTR(1 as *const u16)).unwrap_or_default();
+        let color_icon = LoadIconW(hinstance, PCWSTR(std::ptr::dangling::<u16>())).unwrap_or_default();
 
         let icon = if paused {
             // 禁用 → 灰色图标（首次生成并缓存）
@@ -762,7 +758,7 @@ fn add_tray_icon() -> bool {
             return false;
         }
         let hinstance = GetModuleHandleW(None).unwrap_or_default();
-        let app_icon = LoadIconW(hinstance, PCWSTR(1 as *const u16)).unwrap_or_default();
+        let app_icon = LoadIconW(hinstance, PCWSTR(std::ptr::dangling::<u16>())).unwrap_or_default();
         let icon = if !app_icon.0.is_null() {
             app_icon
         } else {

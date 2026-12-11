@@ -30,8 +30,8 @@ pub fn ensure_single_instance() -> bool {
                 Err(_) => HWND::default(),
             };
             let mut found_real_old_instance = false;
-            if !old_hwnd.0.is_null() {
-                if let Some((tid, old_pid)) = window_thread_pid(old_hwnd) {
+            if !old_hwnd.0.is_null()
+                && let Some((tid, old_pid)) = window_thread_pid(old_hwnd) {
                     found_real_old_instance = true;
                     if !thread_is_alive(tid) {
                         // 窗口所属线程已死 → 旧实例托盘已失效，直接终止旧进程接管
@@ -50,21 +50,18 @@ pub fn ensure_single_instance() -> bool {
                         }
                     }
                 }
-            }
 
             // 托盘窗口找不到或无法确认 → 依次尝试 pid 文件、进程快照定位旧实例
-            if let Some(old_pid) = read_runtime_pid() {
-                if process_is_winsnap(old_pid) {
+            if let Some(old_pid) = read_runtime_pid()
+                && process_is_winsnap(old_pid) {
                     found_real_old_instance = true;
                     return take_over(handle, old_pid);
                 }
-            }
-            if let Some(old_pid) = find_winsnap_process() {
-                if old_pid != std::process::id() {
+            if let Some(old_pid) = find_winsnap_process()
+                && old_pid != std::process::id() {
                     found_real_old_instance = true;
                     return take_over(handle, old_pid);
                 }
-            }
 
             // 孤儿 mutex（Windows 命名对象空间已知行为）：旧进程已死但 mutex 名仍占着。
             // 找不到任何旧实例（没托盘窗口 + pid 文件无效 + 没 winsnap 进程），接管当作首次运行。
@@ -175,7 +172,7 @@ fn find_winsnap_process() -> Option<u32> {
             Err(_) => return None,
         };
         let mut entry = PROCESSENTRY32W {
-            dwSize: std::mem::size_of::<PROCESSENTRY32W> as u32,
+            dwSize: std::mem::size_of::<PROCESSENTRY32W> as *const () as u32,
             ..Default::default()
         };
         let mut found = None;

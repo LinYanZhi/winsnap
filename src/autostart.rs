@@ -33,13 +33,11 @@ pub fn is_auto_start_enabled() -> bool {
         return true;
     }
     // 检测方式 2：注册表 Run 键是否有 winsnap
-    if let Ok(key) = reg_run_key() {
-        if let Ok(val) = key.get_value::<String, _>("winsnap") {
-            if !val.is_empty() {
+    if let Ok(key) = reg_run_key()
+        && let Ok(val) = key.get_value::<String, _>("winsnap")
+            && !val.is_empty() {
                 return true;
             }
-        }
-    }
     false
 }
 

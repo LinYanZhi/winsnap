@@ -179,7 +179,7 @@ fn collect_snap_candidates() -> Vec<SnapCandidate> {
                 });
                 // 候选需带标题栏（拖拽窗口自身除外）
                 let style = GetWindowLongPtrW(hwnd, GWL_STYLE) as u32;
-                if !is_drag && style & (WS_CAPTION.0 as u32) != 0 {
+                if !is_drag && style & WS_CAPTION.0 != 0 {
                     out.0.push(SnapCandidate {
                         hwnd: hwnd.0 as isize,
                         z,

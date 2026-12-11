@@ -77,8 +77,8 @@ fn on_keypress(key: Key, _modifiers: &Arc<Mutex<HashSet<Key>>>) {
         if hwnd.0.is_null() { return; }
 
         if alt && !ctrl {
-            if hotkey_cfg::GRID.load(Ordering::Relaxed) {
-                if let Some(num) = key_to_num(key) {
+            if hotkey_cfg::GRID.load(Ordering::Relaxed)
+                && let Some(num) = key_to_num(key) {
                     if let Some((x, y)) = cfg::pos_by_key(num, hwnd) {
                         let old = cfg::get_window_rect(hwnd);
                         // 动画开启时窗口异步移动，最终矩形按目标位置预测（尺寸不变）用于日志
@@ -92,7 +92,6 @@ fn on_keypress(key: Key, _modifiers: &Arc<Mutex<HashSet<Key>>>) {
                     }
                     return;
                 }
-            }
 
             if hotkey_cfg::EDGE.load(Ordering::Relaxed) {
                 match key {

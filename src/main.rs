@@ -110,8 +110,8 @@ fn main() {
 
     // -l <path>：将 stdout 重定向到日志文件（后台/无人值守运行时收集日志，
     // 避免依赖控制台窗口。必须在任何 println 之前设置；句柄保持打开，进程退出时由系统关闭）
-    if let Some(i) = args.iter().position(|a| a == "-l") {
-        if let Some(path) = args.get(i + 1) {
+    if let Some(i) = args.iter().position(|a| a == "-l")
+        && let Some(path) = args.get(i + 1) {
             use std::os::windows::io::AsRawHandle;
             use windows::Win32::System::Console::{SetStdHandle, STD_OUTPUT_HANDLE};
             if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
@@ -122,7 +122,6 @@ fn main() {
                 unsafe { let _ = SetStdHandle(STD_OUTPUT_HANDLE, h); }
             }
         }
-    }
 
     if show_console {
         unsafe {
@@ -238,7 +237,7 @@ fn poll_mouse(tick: &mut u64) {
     let hook_r = MOUSE_RIGHT_HOOK.load(Ordering::Relaxed);
 
     // 每 ~5 秒输出一次诊断信息（约 625 ticks）
-    if *tick % 625 == 0 {
+    if (*tick).is_multiple_of(625) {
         let (mx, my) = cfg::get_cursor_pos();
         println!("[{}] [DIAG] alt={alt} left={left} right={right} mode={mode} hook_l={hook_l} hook_r={hook_r} cursor=({mx},{my})",
             now());
@@ -329,7 +328,6 @@ fn poll_mouse(tick: &mut u64) {
 
                 // 释放鼠标捕获，阻断窗口内部交互
                 unsafe { ReleaseCapture(); }
-                return;
             }
         } else if alt && right && !left {
             // Alt + 右键 → 开始拖拽调整大小
@@ -350,7 +348,6 @@ fn poll_mouse(tick: &mut u64) {
                 DRAG_WIN_B.store(b, Ordering::Relaxed);
                 DRAG_HT.store(ht, Ordering::Relaxed);
                 DRAG_MODE.store(2, Ordering::Relaxed);
-                return;
             }
         }
     } else {
@@ -435,16 +432,16 @@ fn poll_mouse(tick: &mut u64) {
 
             // 窗口吸附开启时收集候选窗口（拖拽开始惰性收集一次，借用整个移动块）
             let window_snap_on = SNAP_WINDOW_ENABLED.load(Ordering::Relaxed);
-            let cand_guard;
-            if window_snap_on {
+            
+            let cand_guard = if window_snap_on {
                 ensure_snap_candidates();
                 // 每帧重算候选四边可见性（内部自行加锁 SNAP_CANDIDATES/SNAP_ALL），
                 // 必须在外部 lock 之前调用，否则死锁
                 refresh_candidate_visibility();
-                cand_guard = Some(SNAP_CANDIDATES.lock().unwrap());
+                Some(SNAP_CANDIDATES.lock().unwrap())
             } else {
-                cand_guard = None;
-            }
+                None
+            };
             let cands: &[snap::SnapCandidate] = cand_guard.as_deref().map(|v| v.as_slice()).unwrap_or(&[]);
 
             // 拖拽诊断（节流 1s）：输出拖拽窗口可视矩形、移动量、候选及四边可见性。
@@ -478,14 +475,12 @@ fn poll_mouse(tick: &mut u64) {
             if sh == 0 {
                 if let Some((target_vx, dir, dist)) =
                     snap_anchor_x(dx, vx, vw, vy, vh, sw, screen_snap_on, cands)
-                {
-                    if dist <= SNAP_THRESHOLD {
+                    && dist <= SNAP_THRESHOLD {
                         vx = target_vx;
                         nx = vx - off_lo;
                         SNAP_H.store(dir, Ordering::Relaxed);
                         println!("[{}] {} 贴边-{}(dist={dist})", now(), c("[SNAP]", CLR_NUDGE), if dir == 1 { "左" } else { "右" });
                     }
-                }
             } else {
                 match snap_anchor_x(0, vx, vw, vy, vh, sw, screen_snap_on, cands) {
                     Some((target_vx, dir, dist)) => {
@@ -513,14 +508,12 @@ fn poll_mouse(tick: &mut u64) {
             if sv == 0 {
                 if let Some((target_vy, dir, dist)) =
                     snap_anchor_y(dy, vy, vh, vx, vw, sht, screen_snap_on, cands)
-                {
-                    if dist <= SNAP_THRESHOLD {
+                    && dist <= SNAP_THRESHOLD {
                         vy = target_vy;
                         ny = vy - off_to;
                         SNAP_V.store(dir, Ordering::Relaxed);
                         println!("[{}] {} 贴边-{}(dist={dist})", now(), c("[SNAP]", CLR_NUDGE), if dir == 1 { "上" } else { "下" });
                     }
-                }
             } else {
                 match snap_anchor_y(0, vy, vh, vx, vw, sht, screen_snap_on, cands) {
                     Some((target_vy, dir, dist)) => {
