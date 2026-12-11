@@ -52,10 +52,10 @@ fn handle(event: rdev::Event, mods: &Arc<Mutex<HashSet<Key>>>) {
         EventType::KeyRelease(key) => {
             mods.lock().unwrap().remove(&key);
         }
-        EventType::Wheel { delta_y, .. } => {
-            if alt_held(mods) && !is_paused() && spec.wheel {
-                scale(delta_y);
-            }
+        EventType::Wheel { delta_y, .. }
+            if alt_held(mods) && !is_paused() && spec.wheel =>
+        {
+            scale(delta_y);
         }
         _ => {}
     }
@@ -90,14 +90,13 @@ fn on_key(key: Key, mods: &Arc<Mutex<HashSet<Key>>>, spec: &Shortcuts) {
         return;
     }
 
-    if spec.grid {
-        if let Some(num) = key_to_num(key) {
+    if spec.grid
+        && let Some(num) = key_to_num(key) {
             if let Some((x, y)) = win32::pos_by_key(num, hwnd) {
                 win32::move_window_to(hwnd, x, y);
             }
             return;
         }
-    }
     if spec.edge {
         let dir = match key {
             Key::LeftArrow => Some(0),

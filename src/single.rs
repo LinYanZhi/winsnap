@@ -25,10 +25,7 @@ pub fn ensure_single_instance() -> bool {
 
         if GetLastError() == ERROR_ALREADY_EXISTS {
             // 已有实例在运行。先找它的托盘窗口，判断它是否还健康。
-            let old_hwnd = match FindWindowW(w!("winsnap_tray_window"), None) {
-                Ok(h) => h,
-                Err(_) => HWND::default(),
-            };
+            let old_hwnd = FindWindowW(w!("winsnap_tray_window"), None).unwrap_or_default();
             let mut found_real_old_instance = false;
             if !old_hwnd.0.is_null()
                 && let Some((tid, old_pid)) = window_thread_pid(old_hwnd) {
@@ -54,12 +51,10 @@ pub fn ensure_single_instance() -> bool {
             // 托盘窗口找不到或无法确认 → 依次尝试 pid 文件、进程快照定位旧实例
             if let Some(old_pid) = read_runtime_pid()
                 && process_is_winsnap(old_pid) {
-                    found_real_old_instance = true;
                     return take_over(handle, old_pid);
                 }
             if let Some(old_pid) = find_winsnap_process()
                 && old_pid != std::process::id() {
-                    found_real_old_instance = true;
                     return take_over(handle, old_pid);
                 }
 

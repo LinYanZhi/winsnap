@@ -74,6 +74,9 @@ pub fn format_change(old: (i32, i32, i32, i32), new: (i32, i32, i32, i32)) -> St
     format!("({ol},{ot},{ow}x{oh}) -> ({nl},{nt},{nw}x{nh})")
 }
 
+// 9 个参数就是一行日志的字段（模式/动作/颜色/窗口/标题/旧矩形/新矩形），
+// 抽成结构体会牵动所有调用点，收益不抵改动量，故局部 allow。
+#[allow(clippy::too_many_arguments)]
 pub fn log_change(mode: &str, mode_clr: u8, action: &str, action_clr: u8, hwnd: HWND, pn: &str, title: &str, old: (i32, i32, i32, i32), new: (i32, i32, i32, i32)) {
     let info = win_info(hwnd, pn, title);
     let change = format_change(old, new);

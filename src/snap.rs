@@ -270,6 +270,9 @@ fn candidate_visual(c: &SnapCandidate) -> (i32, i32, i32, i32) {
 /// 基于可视矩形（DWM 可视区域）。屏幕左右边缘始终为锚点；窗口锚点包含
 /// 相邻对齐（左贴右、右贴左）与同向对齐（左贴左、右贴右），仅当两窗口
 /// 垂直范围重叠（含边缘相接）时参与，避免吸附到上下方向毫不相干的窗口。
+// 8 个参数是纯几何入参（位移/可视矩形/屏幕尺寸/开关/候选列表），
+// 打包成结构体会改变调用点与单测，故局部 allow。
+#[allow(clippy::too_many_arguments)]
 pub fn snap_anchor_x(
     dx: i32, vx: i32, vw: i32, vt: i32, vh: i32,
     sw: i32, screen_on: bool, candidates: &[SnapCandidate],
@@ -323,6 +326,8 @@ pub fn snap_anchor_x(
 /// 垂直吸附锚点：返回最近锚点的 (目标可视上 vy, 方向 1=上 2=下, 距离)
 ///
 /// 窗口锚点仅当两窗口水平范围重叠（含边缘相接）时参与。
+// 同 snap_anchor_x：纯几何入参，打包结构体只会牵动调用点，故局部 allow。
+#[allow(clippy::too_many_arguments)]
 pub fn snap_anchor_y(
     dy: i32, vy: i32, vh: i32, vx: i32, vw: i32,
     sht: i32, screen_on: bool, candidates: &[SnapCandidate],

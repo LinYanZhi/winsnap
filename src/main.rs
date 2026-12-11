@@ -115,9 +115,7 @@ fn main() {
             use std::os::windows::io::AsRawHandle;
             use windows::Win32::System::Console::{SetStdHandle, STD_OUTPUT_HANDLE};
             if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
-                let h = windows::Win32::Foundation::HANDLE(
-                    f.as_raw_handle() as *mut std::ffi::c_void,
-                );
+                let h = windows::Win32::Foundation::HANDLE(f.as_raw_handle());
                 std::mem::forget(f); // 防止 File drop 关闭句柄
                 unsafe { let _ = SetStdHandle(STD_OUTPUT_HANDLE, h); }
             }

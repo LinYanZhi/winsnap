@@ -73,9 +73,12 @@ unsafe fn run() {
         }
 
         // 图标直接取 exe 内嵌的 winsnap.ico（资源 ID 1）
+        // 注意：这里的指针本身就是资源 ID（MAKEINTRESOURCEW），不会被解引用。
+        // 用 without_provenance(1) 而不是 ptr::dangling()——后者给的是对齐地址(2)，
+        // 会把资源 ID 变成 2。
         let icon = LoadImageW(
             instance,
-            PCWSTR(1 as *const u16),
+            PCWSTR(std::ptr::without_provenance(1)),
             IMAGE_ICON,
             16,
             16,

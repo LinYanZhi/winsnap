@@ -278,7 +278,7 @@ fn collect_candidates(exclude: HWND) {
             continue;
         }
         let style = unsafe { GetWindowLongPtrW(hwnd, GWL_STYLE) } as u32;
-        if style & WS_CAPTION.0 as u32 == 0 {
+        if style & WS_CAPTION.0 == 0 {
             continue;
         }
         out.push(Cand { hwnd: info.hwnd });
@@ -385,11 +385,10 @@ fn poll_once() {
 
 /// 选锚点：已吸附的锚点在 30px 内保持（防抖），否则取阈值内最近的锚点。
 fn pick_anchor(pos: i32, current: Option<i32>, anchors: &[i32]) -> Option<i32> {
-    if let Some(anchor) = current {
-        if (pos - anchor).abs() <= SNAP_ESCAPE {
+    if let Some(anchor) = current
+        && (pos - anchor).abs() <= SNAP_ESCAPE {
             return Some(anchor);
         }
-    }
     let mut best: Option<i32> = None;
     let mut best_dist = SNAP + 1;
     for &anchor in anchors {

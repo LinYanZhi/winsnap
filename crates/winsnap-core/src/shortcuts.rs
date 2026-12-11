@@ -163,13 +163,11 @@ pub fn vk_code(key: &str) -> Option<u32> {
     if up == "SPACE" {
         return Some(0x20);
     }
-    if let Some(n) = up.strip_prefix('F') {
-        if let Ok(n) = n.parse::<u32>() {
-            if (1..=24).contains(&n) {
-                return Some(0x70 + n - 1);
-            }
+    if let Some(n) = up.strip_prefix('F')
+        && let Ok(n) = n.parse::<u32>()
+        && (1..=24).contains(&n) {
+            return Some(0x70 + n - 1);
         }
-    }
     match up.as_str() {
         "LEFT" | "LEFTARROW" => Some(0x25),
         "UP" | "UPARROW" => Some(0x26),

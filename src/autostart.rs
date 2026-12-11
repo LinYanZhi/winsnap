@@ -1,6 +1,6 @@
 //! 开机自启：启动文件夹快捷方式 + 注册表 Run 键（双保险）
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use winreg::enums::*;
 
@@ -42,7 +42,7 @@ pub fn is_auto_start_enabled() -> bool {
 }
 
 /// 创建快捷方式（使用 WScript COM 对象）
-fn create_shortcut(target: &PathBuf) {
+fn create_shortcut(target: &Path) {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x08000000;
 

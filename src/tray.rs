@@ -156,10 +156,12 @@ pub fn spawn_tray() {
                     DispatchMessageW(&msg);
                 }
                 // 退出时删除托盘图标
-                let mut del = NOTIFYICONDATAW::default();
-                del.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
-                del.hWnd = hwnd;
-                del.uID = 1;
+                let del = NOTIFYICONDATAW {
+                    cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+                    hWnd: hwnd,
+                    uID: 1,
+                    ..Default::default()
+                };
                 let _ = Shell_NotifyIconW(NIM_DELETE, &del);
                 // 释放灰度图标缓存
                 let gray = GRAY_ICON_CACHE.swap(0, Ordering::Relaxed);

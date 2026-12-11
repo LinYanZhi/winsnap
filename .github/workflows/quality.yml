@@ -1,0 +1,35 @@
+name: quality
+
+# [why]: winsnap 是 Windows-only（windows crate / cfg(windows)），只能在 windows-latest 上验证。
+# [why]: 只跑 clippy -D warnings + test；**不跑 cargo fmt --check** —— 本仓从未用 rustfmt
+# 格式化过（一次性重排 4683 行），上 fmt 门禁只会制造无意义 diff。要上先单独做一次
+# 全仓格式化 commit，再启用。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Clippy (0 warning 才过)
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace

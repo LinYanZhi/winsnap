@@ -492,7 +492,7 @@ pub fn enum_visible_windows() -> Vec<WindowInfo> {
     };
 
     thread_local! {
-        static ACC: std::cell::RefCell<Vec<WindowInfo>> = std::cell::RefCell::new(Vec::new());
+        static ACC: std::cell::RefCell<Vec<WindowInfo>> = const { std::cell::RefCell::new(Vec::new()) };
     }
 
     unsafe extern "system" fn cb(hwnd: HWND, _: LPARAM) -> BOOL {
